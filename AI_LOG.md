@@ -94,3 +94,71 @@ create AGENTS.md and update with data from CLAUDE.md, and update  AGENTS.md in e
 ```
 
 - Action: created `AGENTS.md` as a mirror of `CLAUDE.md` (same commands, architecture map, inventory rules and style). Added a "Keeping this file current" section to both files stating they are mirrors and must be updated in lockstep. Updated the implementation plan's Global Constraints and Task 1/Task 14 steps so every future task carries both files. No code changed.
+
+## 2026-12-10 — Task 2: seed data and test factories
+
+- User prompt, verbatim:
+```
+commit it
+```
+- Tool: OpenCode subagent session, model DeepSeek V4.1 Flash Free (not Claude Code).
+- Prompt, verbatim:
+
+```
+You are implementing Task 2: Seed data and test factories for DropVault Lite.
+
+## Task Description
+
+Read your task brief first — it is your requirements, with exact values to use verbatim:
+`D:\Dev\DropVault-Lite\.superpowers\sdd\2026-12-10-dropvault-lite\task-2-brief.md`
+
+The full plan is at `D:\Dev\DropVault-Lite\docs\superpowers\plans\2026-12-10-dropvault-lite.md`; the spec is `D:\Dev\DropVault-Lite\docs\specs\dropvault-lite-brief.md`. Do not read the whole plan unless the brief leaves a cross-task question; the brief is the task.
+
+## Context
+
+Task 1 is committed as `679af41`. It created the npm-workspaces monorepo, the Prisma schema and CHECK-constrained migration, the Fastify `buildApp({ db, clock })` shell, `packages/shared`, and test harness files:
+- `apps/api/tests/setup.ts` exists and sets `DATABASE_URL` from `TEST_DATABASE_URL` (default `postgresql://dropvault:dropvault@localhost:5432/dropvault_test`) and `NODE_ENV=test`.
+- `apps/api/tests/global-setup.ts` exists and runs `prisma migrate deploy` against the test DB.
+- `apps/api/vitest.config.ts` exists with node environment, fileParallelism false and 30s timeouts.
+- `apps/api/prisma/seed.ts` is a Task 1 PLACEHOLDER that only counts rows — replace it wholesale with the real seed. Do not treat it as an existing implementation to extend.
+- `resetDb` truncates in FK-safe order with `RESTART IDENTITY CASCADE`; the table list in the brief is authoritative.
+
+Docker Desktop daemon is running (PostgreSQL is up via `docker compose`; both `dropvault` and `dropvault_test` databases exist). Work from `D:\Dev\DropVault-Lite`. Read the existing Task 1 files you build on before writing.
+
+## Constraints you must carry
+
+- No `.env` file required. Prisma CLI scripts use `dotenv -e ../../.env.example -- prisma ...` already wired in `apps/api/package.json`.
+- Tests must be deterministic: no sleeps, no dependence on wall-clock time. The seed takes an injectable `now`.
+- `CLAUDE.md` and `AGENTS.md` are mirrors and must stay identical except for their first-line title. If this task changes commands, architecture map, inventory rules or style guidance, update BOTH in the same change. If nothing in that guidance changes, say so in your report.
+- USER OVERRIDE: do NOT create any git commit, do not amend, do not revert. Leave the completed work uncommitted (staged or unstaged is fine). The controller asks the user before committing.
+
+## Your Job
+
+1. Implement exactly what Task 2 specifies.
+2. Follow the TDD steps in the brief: write the failing seed test, observe the expected failure, implement, observe pass.
+3. Run the focused test, `npm run test -w @dropvault/api`, `npm run typecheck`, and `npm run db:setup` twice to prove idempotency.
+4. Do NOT commit.
+5. Self-review your own diff. Explicitly re-read the brief's Interfaces section and confirm every exported signature matches.
+6. Write your full report to `D:\Dev\DropVault-Lite\.superpowers\sdd\2026-12-10-dropvault-lite\task-2-report.md`, including the exact test commands and observed output summaries, the idempotency run output, whether AGENTS.md/CLAUDE.md needed updating, and any concerns.
+
+## You Do Not Dispatch Subagents
+
+Do all work yourself. Never spawn a subagent, helper, or reviewer. The controller will dispatch a fresh reviewer after your report.
+
+## Report Back
+
+Return ONLY (under 15 lines):
+- Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
+- Commits created (must be "None")
+- One-line test summary
+- Concerns, if any
+- The report file path
+
+If BLOCKED or NEEDS_CONTEXT, put the specifics in the final message.
+```
+
+- User follow-up, verbatim:
+```
+where you use factories.ts ?
+```
+- Controller finding: `apps/api/tests/factories.ts` was imported by no test. The user chose "Add factory smoke test (Recommended)". The same implementer session was instructed to add `apps/api/tests/factories.test.ts` covering all four factories, deterministically, without changing factory code or committing. Result: 8 tests, API suite 10/10, typecheck pass; factories unchanged. This entry was written by the controller after the user said `commit it` for Task 2; it is not fabricated.
