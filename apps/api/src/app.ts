@@ -3,13 +3,9 @@ import cookie from '@fastify/cookie';
 import type { PrismaClient } from '@prisma/client';
 import { type Clock, systemClock } from './clock';
 import { AppError } from './errors';
+import { registerAuthRoutes } from './routes/auth';
 
-declare module 'fastify' {
-  interface FastifyInstance {
-    db: PrismaClient;
-    clock: Clock;
-  }
-}
+// Types are declared in ./types/fastify.d.ts
 
 export interface AppDeps {
   db: PrismaClient;
@@ -37,6 +33,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   await app.register(cookie);
+
+  await registerAuthRoutes(app);
 
   app.get('/health', async () => ({ ok: true }));
 
