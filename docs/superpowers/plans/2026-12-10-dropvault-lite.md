@@ -23,6 +23,7 @@
 - Keep a real commit history; one commit per task, never squash.
 - `AI_LOG.md` must contain the real prompts in order. Do not fabricate Claude sessions. If any work was done with a different tool, say so truthfully.
 - Every test must be deterministic: no sleeps, no dependence on wall-clock time, no fixed ports in tests.
+- `CLAUDE.md` and `AGENTS.md` are mirrors. Every task that changes commands, architecture, inventory rules or style updates both files in lockstep; never let one drift from the other.
 
 ## Review Focus
 
@@ -48,7 +49,8 @@ dropvault-lite/
 ├─ README.md                        # written in Task 14
 ├─ DECISIONS.md                     # written in Task 14
 ├─ AI_LOG.md                        # written in Task 14
-├─ CLAUDE.md                        # written in Task 14
+├─ CLAUDE.md                        # written in Task 1, finalized in Task 14
+├─ AGENTS.md                        # mirror of CLAUDE.md, same lifecycle
 ├─ docs/
 │  ├─ specs/dropvault-lite-brief.md
 │  └─ superpowers/plans/2026-12-10-dropvault-lite.md
@@ -102,7 +104,7 @@ dropvault-lite/
 - Create: `packages/shared/package.json`, `packages/shared/src/index.ts`
 - Create: `apps/api/package.json`, `apps/api/tsconfig.json`, `apps/api/vitest.config.ts`, `apps/api/prisma/schema.prisma`, `apps/api/src/{config,db,clock,errors,app,server}.ts`, `apps/api/tests/{setup,global-setup,health.test}.ts`
 - Create: minimal `apps/web` (Vite React placeholder) and `apps/mock-pay` (Express `/health` placeholder) so the root `npm run dev` works from day one
-- Create: `CLAUDE.md` and `AI_LOG.md` skeletons; append real prompts to `AI_LOG.md` after each task instead of reconstructing them at the end
+- Create: `CLAUDE.md`, `AGENTS.md` and `AI_LOG.md` skeletons; append real prompts to `AI_LOG.md` after each task instead of reconstructing them at the end
 
 **Interfaces:**
 - Consumes: nothing.
@@ -295,7 +297,7 @@ Expected: PASS.
 
 Then run `npm run typecheck` and `npm run dev`; `GET http://localhost:4000/health` must return `{ "ok": true }`, and `http://localhost:5173` must render the placeholder.
 
-Create the initial `CLAUDE.md` with the commands, architecture map and the three inventory rules from Global Constraints. Create `AI_LOG.md` with the setup prompt and the prompt that produced this plan. These files are expanded in Task 14; from now on, append real prompts as work happens.
+Create the initial `CLAUDE.md` and `AGENTS.md` with the commands, architecture map and the three inventory rules from Global Constraints; keep the two files identical except for their titles. Create `AI_LOG.md` with the setup prompt and the prompt that produced this plan. These files are expanded in Task 14; from now on, append real prompts as work happens and update both guidance files in lockstep.
 
 - [ ] **Step 8: Commit**
 
@@ -1219,7 +1221,7 @@ git commit -m "feat: add My purchases page"
 
 **Files:**
 - Create: `README.md`, `DECISIONS.md`
-- Modify: `AI_LOG.md`, `CLAUDE.md`
+- Modify: `AI_LOG.md`, `CLAUDE.md`, `AGENTS.md`
 - Modify: root `package.json` only if `verify` needs a missing script
 
 **Interfaces:**
@@ -1255,11 +1257,11 @@ Three short entries, each with options, choice and trade-off:
 3. **Webhooks:** chose unique `PaymentEvent.providerEventId`, reservation row lock, and unique `Order.reservationId`. A late success records `LATE_SUCCEEDED`, creates no order, and never touches the resold units; a real system would trigger a refund. Trade-off: no automatic refund path.
 4. **AI workflow:** how Claude Code was set up (CLAUDE.md, plan, tests first, small diffs), and one real example where Claude was wrong and how it was caught. Do not invent this; use the actual session.
 
-- [ ] **Step 3: Write `AI_LOG.md` and `CLAUDE.md`**
+- [ ] **Step 3: Write `AI_LOG.md`, `CLAUDE.md` and `AGENTS.md`**
 
 `AI_LOG.md`: the main prompts word for word, in order, including the prompt that produced this plan and any corrections. State which tool produced each artifact. If Claude Code was not used for a step, say so.
 
-`CLAUDE.md`: project map, commands, invariants (`sold + reserved <= stock`, webhook-only confirmation, server-side ownership), test rules (never sleep, use `FakeClock`, run the two proof tests), style rules (TypeScript strict, Zod at boundaries, no `any`), and the definition of done (`npm run verify`).
+`CLAUDE.md` and `AGENTS.md`: project map, commands, invariants (`sold + reserved <= stock`, webhook-only confirmation, server-side ownership), test rules (never sleep, use `FakeClock`, run the two proof tests), style rules (TypeScript strict, Zod at boundaries, no `any`), and the definition of done (`npm run verify`). Keep the two files identical except for their titles, and update both whenever this task changes any of that guidance.
 
 - [ ] **Step 4: Run the full clean-start verification**
 
@@ -1278,8 +1280,8 @@ Expected: database healthy, migration and seed succeed, all API/mock-pay/web tes
 - [ ] **Step 5: Commit**
 
 ```bash
-git add README.md DECISIONS.md AI_LOG.md CLAUDE.md package.json package-lock.json
-git commit -m "docs: add README, decisions, AI log and Claude guidance"
+git add README.md DECISIONS.md AI_LOG.md CLAUDE.md AGENTS.md package.json package-lock.json
+git commit -m "docs: add README, decisions, AI log and agent guidance"
 ```
 
 Do not squash. The history should show one commit per task.
@@ -1314,5 +1316,5 @@ Do not start these before the core and both proof tests pass. If time runs out, 
 | Controlled-clock expiry + duplicate webhook test | Tasks 6, 8 |
 | DECISIONS.md three decisions + AI workflow | Task 14 |
 | README 3 commands, test logins, cut list | Task 14 |
-| AI_LOG.md and CLAUDE.md; real commit history | Task 14 and every task commit |
+| AI_LOG.md, CLAUDE.md and AGENTS.md; real commit history | Task 14 and every task commit |
 | Optional section 6 | Optional Backlog |

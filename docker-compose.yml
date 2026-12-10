@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:16
+    container_name: dropvault-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dropvault
+      POSTGRES_PASSWORD: dropvault
+      POSTGRES_DB: dropvault
+    ports:
+      - "5432:5432"
+    volumes:
+      - dropvault_pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dropvault -d dropvault"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  dropvault_pgdata:

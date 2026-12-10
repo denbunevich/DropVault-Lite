@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OfferCategory {
+  CURRENCY_PACK
+  SKIN
+  BUNDLE
+}
+
+enum ReservationStatus {
+  ACTIVE
+  CONFIRMED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  LATE_SUCCEEDED
+}
+
+enum OrderStatus {
+  CONFIRMED
+}
+
+model Player {
+  id           String        @id @default(uuid()) @db.Uuid
+  username     String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  sessions     Session[]
+  reservations Reservation[]
+  payments     Payment[]
+  orders       Order[]
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique
+  playerId  String   @db.Uuid
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId])
+}
+
+model Game {
+  id     String  @id @default(uuid()) @db.Uuid
+  slug   String  @unique
+  name   String
+  offers Offer[]
+}
+
+model Offer {
+  id            String           @id @default(uuid()) @db.Uuid
+  slug          String           @unique
+  name          String
+  gameId        String           @db.Uuid
+  category      OfferCategory
+  priceCents    Int
+  currency      String           @default("USD")
+  opensAt       DateTime
+  stockUnits    Int
+  reservedUnits Int              @default(0)
+  soldUnits     Int              @default(0)
+  createdAt     DateTime         @default(now())
+  game          Game             @relation(fields: [gameId], references: [id])
+  reservations  Reservation[]
+  orders        Order[]
+
+  @@index([gameId, category])
+  @@index([opensAt])
+}
+
+model Reservation {
+  id          String            @id @default(uuid()) @db.Uuid
+  playerId    String            @db.Uuid
+  offerId     String            @db.Uuid
+  quantity    Int
+  status      ReservationStatus @default(ACTIVE)
+  expiresAt   DateTime
+  createdAt   DateTime          @default(now())
+  confirmedAt DateTime?
+  player      Player            @relation(fields: [playerId], references: [id])
+  offer       Offer             @relation(fields: [offerId], references: [id])
+  order       Order?
+  payment     Payment?
+
+  @@index([playerId, createdAt])
+  @@index([offerId, status, expiresAt])
+}
+
+model Payment {
+  id             String         @id @default(uuid()) @db.Uuid
+  reservationId  String         @unique @db.Uuid
+  playerId       String         @db.Uuid
+  amountCents    Int
+  currency       String
+  status         PaymentStatus  @default(PENDING)
+  providerToken  String         @unique
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  reservation    Reservation    @relation(fields: [reservationId], references: [id])
+  player         Player         @relation(fields: [playerId], references: [id])
+  events         PaymentEvent[]
+
+  @@index([playerId, createdAt])
+}
+
+model PaymentEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  providerEventId String   @unique
+  paymentId       String   @db.Uuid
+  type            String
+  payload         Json
+  receivedAt      DateTime @default(now())
+  payment         Payment  @relation(fields: [paymentId], references: [id])
+
+  @@index([paymentId])
+}
+
+model Order {
+  id            String      @id @default(uuid()) @db.Uuid
+  reservationId String      @unique @db.Uuid
+  playerId      String      @db.Uuid
+  offerId       String      @db.Uuid
+  quantity      Int
+  amountCents   Int
+  currency      String
+  status        OrderStatus @default(CONFIRMED)
+  createdAt     DateTime    @default(now())
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  player        Player      @relation(fields: [playerId], references: [id])
+  offer         Offer       @relation(fields: [offerId], references: [id])
+
+  @@index([playerId, createdAt])
+}
