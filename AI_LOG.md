@@ -173,3 +173,52 @@ where you use factories.ts ?
 ```
 
 - Action: implemented Task 4 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `f551565`) on branch `feat/dropvault-lite`: `apps/api/src/offers/{repository,routes}.ts`, registered in `apps/api/src/app.ts`, with `apps/api/tests/offers.test.ts`. No commit was created: the standing ruling is to ask the user before committing.
+
+## 2026-12-11 — Task 4b: feature-module refactor
+
+- Tool: OpenCode session using the brainstorming, writing-plans, executing-plans and test-driven-development skills (inline execution, not Claude Code).
+- User prompts, verbatim, in order:
+
+1.
+
+```
+@using-superpowers right now I don't like current apps/api/src/ structure, use feature-based modular architecture and Solid principles , and reorganize it, update plan
+```
+
+2.
+
+```
+A
+```
+
+3.
+
+```
+I approve it
+```
+
+4.
+
+```
+native
+```
+
+5.
+
+```
+in next, don't commit without my approve, add it to agents.md
+```
+
+- Outcome: design at `docs/superpowers/specs/2026-12-11-api-feature-modules-design.md`; plan Task 4b added and Tasks 3–9 re-pathed; API reorganized into `core/`, `plugins/` and `modules/{auth,offers,games}/`, with `app.ts` as the composition root and no `app.db`/`app.clock` decorations. Committed as `b5e7356` before prompt 5 was given; `npm run verify` is green (API 22/22, mock-pay 1/1, web 1/1, build passes). Prompt 5 added a commit-approval rule to `AGENTS.md` and `CLAUDE.md`.
+
+## 2026-12-11 — Task 5: reservation core and the no-oversell proof
+
+- Tool: OpenCode session using the executing-plans and test-driven-development skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+start work on Task 5
+```
+
+- Action: implemented Task 5 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `b5e7356`) on branch `feat/dropvault-lite`: `apps/api/src/modules/reservations/{reservations.service,reservations.repository,reservations.routes,reservations.schemas}.ts`, wired in `apps/api/src/app.ts`, with `apps/api/tests/{fake-clock,helpers,oversell.test}.ts`. Wrote the failing test first (all 6 failed with 404), then implemented the atomic conditional claim and expiry release. Targeted file passed 6/6 five consecutive runs; full API suite 28/28; `npm run verify` green. Committed after explicit human approval as a single commit that also carries the pending documentation fixes.
+

@@ -106,10 +106,10 @@ const offersService = new OffersService({ db, clock });
 const requirePlayer = createRequirePlayer(authService);
 
 await app.register(cookie);
-await registerErrorHandler(app);
-await registerAuthRoutes(app, { authService });
+registerErrorHandler(app);
+await registerAuthRoutes(app, { authService, requirePlayer });
 await registerOfferRoutes(app, { offersService });
-await registerGameRoutes(app);
+await registerGameRoutes(app, { db });
 ```
 
 `app.decorate('db', ...)` and `app.decorate('clock', ...)` are removed; nothing in the tests or runtime uses them. The `requirePlayer` factory is passed to every authenticated module, so authorization stays a shared port without a global.

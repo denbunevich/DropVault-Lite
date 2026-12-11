@@ -10,6 +10,8 @@ import { AuthService } from './modules/auth/auth.service';
 import { registerGameRoutes } from './modules/games/games.routes';
 import { registerOfferRoutes } from './modules/offers/offers.routes';
 import { OffersService } from './modules/offers/offers.service';
+import { registerReservationRoutes } from './modules/reservations/reservations.routes';
+import { ReservationService } from './modules/reservations/reservations.service';
 
 // Types are declared in ./types/fastify.d.ts
 
@@ -17,6 +19,7 @@ export interface AppDeps {
   db: PrismaClient;
   clock?: Clock;
   startSweeper?: boolean;
+  reservationTtlMinutes?: number;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -33,10 +36,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   const requirePlayer = createRequirePlayer(authService);
   const offersService = new OffersService({ db: deps.db, clock });
+  const reservationService = new ReservationService({
+    db: deps.db,
+    clock,
+    ttlMinutes: deps.reservationTtlMinutes ?? config.reservationTtlMinutes,
+  });
 
   await registerAuthRoutes(app, { authService, requirePlayer });
   await registerOfferRoutes(app, { offersService });
   await registerGameRoutes(app, { db: deps.db });
+  await registerReservationRoutes(app, { reservationService, requirePlayer });
 
   app.get('/health', async () => ({ ok: true }));
 
