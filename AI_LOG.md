@@ -299,3 +299,14 @@ start Task 6
 
 - Action: implemented Task 12 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `bd58c06`) on branch `feat/dropvault-lite`: `ReserveDialog` (quantity 1–3 with total price, `409 NOT_ENOUGH_STOCK` keeps the dialog open with "Not enough units — try a smaller quantity" and refreshes offers, expiry countdown plus Pay now on success, expired-payment handling that refreshes and closes), `navigateToExternal` as the only `window.location.assign` caller, and `CheckoutResultPage` polling `paymentStatus` every second while `PENDING` with confirmed/failed/late states mapped. `mockFetch` gained function bodies for sequential responses. Tests: `apps/web/src/checkout.test.tsx` (3), written first and watched fail; dialog queries are scoped with `within` because this RTL version still surfaces `inert` background buttons, and the polling test waits on condition with real timers because fake timers stalled the jsdom fetch pipeline. Manual testing by the user then caught a 500 on payment start: the web client sent `content-type: application/json` with no body, Fastify rejected the empty JSON body, and the error handler masked it as 500 (malformed JSON and Zod validation failures were masked the same way). Fixed at all three layers — the client only sends a JSON content-type when a body exists, the API treats an empty JSON body as `{}`, and the error handler maps Zod and 4xx errors to 400 — pinned by new `apps/web/src/api/client.test.ts` (3) and `apps/api/tests/errors.test.ts` (2) tests plus an empty-body payment-start test, all watched fail first. `npm run verify` then exited 0 (API 51/51, mock-pay 6/6, web 13/13, build passes). Committed after explicit human approval.
 
+## 2026-12-11 — Task 13: My purchases UI
+
+- Tool: OpenCode session using the executing-plans and test-driven-development skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+@executing-plans start Task 13
+```
+
+- Action: implemented Task 13 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `d31ea96`) on branch `feat/dropvault-lite`: `PurchasesPage` fetches `api.purchases()` with TanStack Query and renders a table (offer, game, quantity, amount, status, purchase time) with loading/error states and the "No purchases yet." empty state; `formatPurchaseTime` formats with `Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })`. Tests: `apps/web/src/purchases.test.tsx` (3: rendered row contents, empty state, and the formatter pin), written first and watched fail; `npm run verify` then exited 0 (API 51/51, mock-pay 6/6, web 16/16, build passes). Committed after explicit human approval.
+

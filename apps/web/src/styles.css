@@ -235,3 +235,25 @@ body {
   cursor: wait;
   opacity: 0.6;
 }
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.purchases-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.purchases-table th,
+.purchases-table td {
+  border-bottom: 1px solid #262c47;
+  padding: 0.65rem 0.75rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.purchases-table th {
+  color: #aeb6d8;
+  font-size: 0.85rem;
+}
