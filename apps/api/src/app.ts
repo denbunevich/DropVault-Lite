@@ -1,10 +1,15 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import type { PrismaClient } from '@prisma/client';
-import { type Clock, systemClock } from './clock';
-import { AppError } from './errors';
-import { registerAuthRoutes } from './routes/auth';
-import { registerOfferRoutes } from './offers/routes';
+import { type Clock, systemClock } from './core/clock';
+import { config } from './core/config';
+import { createRequirePlayer } from './plugins/auth';
+import { registerErrorHandler } from './plugins/error-handler';
+import { registerAuthRoutes } from './modules/auth/auth.routes';
+import { AuthService } from './modules/auth/auth.service';
+import { registerGameRoutes } from './modules/games/games.routes';
+import { registerOfferRoutes } from './modules/offers/offers.routes';
+import { OffersService } from './modules/offers/offers.service';
 
 // Types are declared in ./types/fastify.d.ts
 
@@ -16,27 +21,22 @@ export interface AppDeps {
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' });
-
-  app.decorate('db', deps.db);
-  app.decorate('clock', deps.clock ?? systemClock);
-
-  app.setErrorHandler((error, request, reply) => {
-    if (error instanceof AppError) {
-      return reply
-        .status(error.statusCode)
-        .send({ error: { code: error.code, message: error.message } });
-    }
-
-    request.log.error(error);
-    return reply
-      .status(500)
-      .send({ error: { code: 'INTERNAL', message: 'Internal error' } });
-  });
+  const clock = deps.clock ?? systemClock;
 
   await app.register(cookie);
+  registerErrorHandler(app);
 
-  await registerAuthRoutes(app);
-  await registerOfferRoutes(app);
+  const authService = new AuthService({
+    db: deps.db,
+    clock,
+    sessionTtlDays: config.sessionTtlDays,
+  });
+  const requirePlayer = createRequirePlayer(authService);
+  const offersService = new OffersService({ db: deps.db, clock });
+
+  await registerAuthRoutes(app, { authService, requirePlayer });
+  await registerOfferRoutes(app, { offersService });
+  await registerGameRoutes(app, { db: deps.db });
 
   app.get('/health', async () => ({ ok: true }));
 

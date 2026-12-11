@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { PrismaClient, type OfferCategory } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { config } from '../src/config';
+import { config } from '../src/core/config';
 
 export interface SeedCounts {
   players: number;

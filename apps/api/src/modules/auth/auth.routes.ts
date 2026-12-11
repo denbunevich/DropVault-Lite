@@ -1,19 +1,17 @@
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { AuthService } from '../auth/service';
-import { createRequirePlayer } from '../auth/hook';
-import { AppError } from '../errors';
 import { loginSchema } from '@dropvault/shared';
-import { config } from '../config';
+import { config } from '../../core/config';
+import type { createRequirePlayer } from '../../plugins/auth';
+import type { AuthService } from './auth.service';
 
-export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
-  const authService = new AuthService({
-    db: app.db,
-    clock: app.clock,
-    sessionTtlDays: config.sessionTtlDays,
-  });
-
-  const requirePlayer = createRequirePlayer(authService);
+export async function registerAuthRoutes(
+  app: FastifyInstance,
+  deps: {
+    authService: AuthService;
+    requirePlayer: ReturnType<typeof createRequirePlayer>;
+  },
+): Promise<void> {
+  const { authService, requirePlayer } = deps;
 
   app.post('/api/auth/login', async (request, reply) => {
     const { username, password } = loginSchema.parse(request.body);

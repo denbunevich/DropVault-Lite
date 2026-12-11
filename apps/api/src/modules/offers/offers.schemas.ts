@@ -1,7 +1,5 @@
-import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AppError } from '../errors';
-import { getOfferById, listGames, listOffers, type OfferFilters } from './repository';
+import { AppError } from '../../core/errors';
 
 const ISO_DATE_TIME =
   /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
@@ -53,7 +51,7 @@ const dateParam = z.string().transform((value, ctx) => {
   return date;
 });
 
-const offersQuerySchema = z.object({
+export const offersQuerySchema = z.object({
   search: z.string().optional(),
   gameId: z.string().uuid().optional(),
   category: z.enum(['CURRENCY_PACK', 'SKIN', 'BUNDLE']).optional(),
@@ -65,38 +63,8 @@ const offersQuerySchema = z.object({
     .optional(),
 });
 
-function invalidQuery(): AppError {
+export const offerIdSchema = z.string().uuid();
+
+export function invalidQuery(): AppError {
   return new AppError(400, 'INVALID_QUERY', 'Invalid query parameters');
-}
-
-export async function registerOfferRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/api/offers', async (request) => {
-    const parsed = offersQuerySchema.safeParse(request.query);
-    if (!parsed.success) {
-      throw invalidQuery();
-    }
-
-    const filters: OfferFilters = parsed.data;
-    const offers = await listOffers(app.db, filters, app.clock.now());
-    return { offers };
-  });
-
-  app.get<{ Params: { id: string } }>('/api/offers/:id', async (request) => {
-    const parsedId = z.string().uuid().safeParse(request.params.id);
-    if (!parsedId.success) {
-      throw invalidQuery();
-    }
-
-    const offer = await getOfferById(app.db, parsedId.data, app.clock.now());
-    if (!offer) {
-      throw new AppError(404, 'OFFER_NOT_FOUND', 'Offer not found');
-    }
-
-    return { offer };
-  });
-
-  app.get('/api/games', async () => {
-    const games = await listGames(app.db);
-    return { games };
-  });
 }

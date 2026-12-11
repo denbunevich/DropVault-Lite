@@ -1,7 +1,7 @@
 import { buildApp } from './app';
-import { systemClock } from './clock';
-import { config } from './config';
-import { db } from './db';
+import { systemClock } from './core/clock';
+import { config } from './core/config';
+import { db } from './core/db';
 
 const app = await buildApp({ db, clock: systemClock });
 

@@ -1,15 +1,9 @@
-import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { AuthService } from './service';
-import { AppError } from '../errors';
-
-declare module 'fastify' {
-  interface FastifyRequest {
-    player: { id: string; username: string } | null;
-  }
-}
+import type { FastifyRequest } from 'fastify';
+import { AppError } from '../core/errors';
+import type { AuthService } from '../modules/auth/auth.service';
 
 export function createRequirePlayer(authService: AuthService) {
-  return async function requirePlayer(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  return async function requirePlayer(request: FastifyRequest): Promise<void> {
     const token = request.cookies?.dv_session;
     if (!token) {
       throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
