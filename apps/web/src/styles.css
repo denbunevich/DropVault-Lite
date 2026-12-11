@@ -179,3 +179,59 @@ body {
   cursor: not-allowed;
   opacity: 0.45;
 }
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 6, 12, 0.7);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  z-index: 10;
+}
+
+.dialog-card {
+  background: #171b2e;
+  border: 1px solid #262c47;
+  border-radius: 12px;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 24rem;
+  padding: 1.5rem;
+  width: 100%;
+}
+
+.dialog-card h2,
+.dialog-card p {
+  margin: 0;
+}
+
+.dialog-total {
+  font-weight: 700;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.dialog-actions button {
+  background: #262c47;
+  border: 0;
+  border-radius: 8px;
+  color: #f4f6ff;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.55rem 1rem;
+}
+
+.dialog-actions button:last-child {
+  background: #6c5cff;
+  color: #ffffff;
+}
+
+.dialog-actions button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}

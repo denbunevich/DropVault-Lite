@@ -288,3 +288,14 @@ start Task 6
 
 - Action: implemented Task 11 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `9507596`) on branch `feat/dropvault-lite`: `OffersPage` keeps search/game/category/date/live-only filters in the URL via `useSearchParams` (search debounced 300 ms through a local input state), fetches games and offers with TanStack Query (`['offers', filters]`), and renders `OfferCard`s with price, live stock and an upcoming-drop `Countdown`; reserve is disabled for non-live or sold-out offers and wired as a no-op until Task 12's dialog. Tests: `apps/web/src/offers.test.tsx` (4: the brief's two page tests — including asserting every filter reaches the `/api/offers` query string — plus the two `formatDuration` units), written first and watched fail; `npm run verify` then exited 0 (API 48/48, mock-pay 6/6, web 7/7, build passes). Committed after explicit human approval.
 
+## 2026-12-11 — Task 12: reservation dialog, payment redirect and result polling
+
+- Tool: OpenCode session using the executing-plans, test-driven-development and systematic-debugging skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+@executing-plans start Task 12
+```
+
+- Action: implemented Task 12 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `bd58c06`) on branch `feat/dropvault-lite`: `ReserveDialog` (quantity 1–3 with total price, `409 NOT_ENOUGH_STOCK` keeps the dialog open with "Not enough units — try a smaller quantity" and refreshes offers, expiry countdown plus Pay now on success, expired-payment handling that refreshes and closes), `navigateToExternal` as the only `window.location.assign` caller, and `CheckoutResultPage` polling `paymentStatus` every second while `PENDING` with confirmed/failed/late states mapped. `mockFetch` gained function bodies for sequential responses. Tests: `apps/web/src/checkout.test.tsx` (3), written first and watched fail; dialog queries are scoped with `within` because this RTL version still surfaces `inert` background buttons, and the polling test waits on condition with real timers because fake timers stalled the jsdom fetch pipeline. Manual testing by the user then caught a 500 on payment start: the web client sent `content-type: application/json` with no body, Fastify rejected the empty JSON body, and the error handler masked it as 500 (malformed JSON and Zod validation failures were masked the same way). Fixed at all three layers — the client only sends a JSON content-type when a body exists, the API treats an empty JSON body as `{}`, and the error handler maps Zod and 4xx errors to 400 — pinned by new `apps/web/src/api/client.test.ts` (3) and `apps/api/tests/errors.test.ts` (2) tests plus an empty-body payment-start test, all watched fail first. `npm run verify` then exited 0 (API 51/51, mock-pay 6/6, web 13/13, build passes). Committed after explicit human approval.
+

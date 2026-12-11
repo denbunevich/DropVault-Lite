@@ -65,6 +65,20 @@ describe('Payments', () => {
     );
   });
 
+  it('starts a payment when the request has an empty JSON body', async () => {
+    const reservation = await reserveAs(ctx.app, token, offer.id, 1);
+
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/reservations/${reservation.id}/payment`,
+      cookies: { dv_session: token },
+      headers: { 'content-type': 'application/json' },
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json().payment.status).toBe('PENDING');
+  });
+
   it('reuses the pending payment for a reservation', async () => {
     const reservation = await reserveAs(ctx.app, token, offer.id, 1);
 

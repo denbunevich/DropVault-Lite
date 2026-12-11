@@ -36,6 +36,34 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(cookie);
   registerErrorHandler(app);
 
+  // Bodyless POSTs (payment start, logout) may still carry a JSON
+  // content-type from generic clients; treat an empty body as {} instead
+  // of Fastify's default FST_ERR_CTP_EMPTY_JSON_BODY rejection.
+  app.addContentTypeParser(
+    'application/json',
+    { parseAs: 'string' },
+    (_request, body, done) => {
+      const text = Buffer.isBuffer(body) ? body.toString('utf8') : body;
+
+      if (text.length === 0) {
+        done(null, {});
+        return;
+      }
+
+      try {
+        done(null, JSON.parse(text) as unknown);
+      } catch {
+        const parseError = new Error('Invalid JSON body') as Error & {
+          statusCode: number;
+          code: string;
+        };
+        parseError.statusCode = 400;
+        parseError.code = 'FST_ERR_CTP_INVALID_JSON';
+        done(parseError);
+      }
+    },
+  );
+
   const authService = new AuthService({
     db: deps.db,
     clock,

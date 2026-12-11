@@ -24,7 +24,9 @@ export class RequestError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const { headers, ...rest } = init ?? {};
   const mergedHeaders = new Headers(headers);
-  mergedHeaders.set('content-type', 'application/json');
+  if (rest.body !== undefined && rest.body !== null) {
+    mergedHeaders.set('content-type', 'application/json');
+  }
 
   const response = await fetch(path, {
     credentials: 'same-origin',

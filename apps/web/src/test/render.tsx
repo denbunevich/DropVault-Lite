@@ -28,7 +28,8 @@ export function mockFetch(handlers: Record<string, MockResponse>) {
       }
 
       const [status, body] = entry;
-      return new Response(JSON.stringify(body), {
+      const value = typeof body === 'function' ? body() : body;
+      return new Response(JSON.stringify(value), {
         status,
         headers: { 'content-type': 'application/json' },
       });

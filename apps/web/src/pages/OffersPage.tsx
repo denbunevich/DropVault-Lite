@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import type { OfferCategory } from '@dropvault/shared';
+import type { OfferCategory, OfferDto } from '@dropvault/shared';
 import { api, type OfferFilters as ApiOfferFilters } from '../api/client';
 import { OfferCard } from '../components/OfferCard';
 import { OfferFilters, type OfferFiltersState } from '../components/OfferFilters';
+import { ReserveDialog } from '../components/ReserveDialog';
 
 const CATEGORIES: OfferCategory[] = ['CURRENCY_PACK', 'SKIN', 'BUNDLE'];
 const SEARCH_DEBOUNCE_MS = 300;
@@ -39,6 +40,8 @@ export function OffersPage() {
   );
 
   const [searchInput, setSearchInput] = useState(filters.search);
+
+  const [selectedOffer, setSelectedOffer] = useState<OfferDto | null>(null);
 
   useEffect(() => {
     setSearchInput(filters.search);
@@ -110,25 +113,38 @@ export function OffersPage() {
   return (
     <main className="page">
       <h1>Offers</h1>
-      <OfferFilters
-        value={{ ...filters, search: searchInput }}
-        onChange={applyFilters}
-        games={gamesQuery.data ?? []}
-      />
+      <div inert={selectedOffer !== null}>
+        <OfferFilters
+          value={{ ...filters, search: searchInput }}
+          onChange={applyFilters}
+          games={gamesQuery.data ?? []}
+        />
 
-      {offersQuery.isPending ? (
-        <p>Loading offers…</p>
-      ) : offersQuery.isError ? (
-        <p role="alert">Failed to load offers.</p>
-      ) : offersQuery.data.length === 0 ? (
-        <p>No offers found.</p>
-      ) : (
-        <div className="offer-grid">
-          {offersQuery.data.map((offer) => (
-            <OfferCard key={offer.id} offer={offer} onReserve={() => undefined} />
-          ))}
-        </div>
-      )}
+        {offersQuery.isPending ? (
+          <p>Loading offers…</p>
+        ) : offersQuery.isError ? (
+          <p role="alert">Failed to load offers.</p>
+        ) : offersQuery.data.length === 0 ? (
+          <p>No offers found.</p>
+        ) : (
+          <div className="offer-grid">
+            {offersQuery.data.map((offer) => (
+              <OfferCard
+                key={offer.id}
+                offer={offer}
+                onReserve={(selected) => setSelectedOffer(selected)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {selectedOffer ? (
+        <ReserveDialog
+          offer={selectedOffer}
+          onClose={() => setSelectedOffer(null)}
+        />
+      ) : null}
     </main>
   );
 }
