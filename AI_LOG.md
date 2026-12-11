@@ -162,3 +162,14 @@ If BLOCKED or NEEDS_CONTEXT, put the specifics in the final message.
 where you use factories.ts ?
 ```
 - Controller finding: `apps/api/tests/factories.ts` was imported by no test. The user chose "Add factory smoke test (Recommended)". The same implementer session was instructed to add `apps/api/tests/factories.test.ts` covering all four factories, deterministically, without changing factory code or committing. Result: 8 tests, API suite 10/10, typecheck pass; factories unchanged. This entry was written by the controller after the user said `commit it` for Task 2; it is not fabricated.
+
+## 2026-12-10 — Task 4: offer list API with search, filters and live state
+
+- Tool: OpenCode session using the executing-plans skill (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+@executing-plans start Task 4
+```
+
+- Action: implemented Task 4 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `f551565`) on branch `feat/dropvault-lite`: `apps/api/src/offers/{repository,routes}.ts`, registered in `apps/api/src/app.ts`, with `apps/api/tests/offers.test.ts`. No commit was created: the standing ruling is to ask the user before committing.
