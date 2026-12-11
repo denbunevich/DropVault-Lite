@@ -310,3 +310,14 @@ start Task 6
 
 - Action: implemented Task 13 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `d31ea96`) on branch `feat/dropvault-lite`: `PurchasesPage` fetches `api.purchases()` with TanStack Query and renders a table (offer, game, quantity, amount, status, purchase time) with loading/error states and the "No purchases yet." empty state; `formatPurchaseTime` formats with `Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })`. Tests: `apps/web/src/purchases.test.tsx` (3: rendered row contents, empty state, and the formatter pin), written first and watched fail; `npm run verify` then exited 0 (API 51/51, mock-pay 6/6, web 16/16, build passes). Committed after explicit human approval.
 
+## 2026-12-11 — Task 14: documentation, clean-start verification and final commit
+
+- Tool: OpenCode session using the executing-plans and verification-before-completion skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+@executing-plans start Task 14
+```
+
+- Action: wrote `README.md` (3-command quick start, test logins, demo script, exact cut list of the brief's section 6) and `DECISIONS.md` (inventory/concurrency, expiry, webhooks — options, choice, trade-off — plus a truthful AI-workflow entry, including the Task 12 payment-500 bug the human caught). Updated `CLAUDE.md`/`AGENTS.md` mirrors to the final system (complete module map, ownership invariant, deterministic-test rules including never running two API test processes concurrently, definition of done), verified byte-identical apart from the title. Full clean-start verification: `docker compose down -v`, `up -d --wait` healthy, `npm install`, `npm run db:setup` (seed: 2 players, 2 games, 40 offers), `npm run verify` exit 0 (API 51/51, mock-pay 6/6, web 16/16, build passes); then `npm run dev` and an 11-check manual flow over HTTP — login as player1, live offers directly and via the Vite proxy, reserve, payment start with an empty JSON body (201, the Task 12 bugfix path), mock-pay page, succeed redirect, status `SUCCEEDED` with an order id, duplicate-webhook retry keeping the same single order, and My purchases listing it exactly once. A second `npm test` run produced identical results. One honesty note: this log has no entry for Task 3 from its earlier session; that gap is recorded rather than reconstructed after the fact. Committed after explicit human approval.
+
