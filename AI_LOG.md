@@ -277,3 +277,14 @@ start Task 6
 
 - Action: implemented Task 10 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `be83be3`) on branch `feat/dropvault-lite`: typed `api` client with `RequestError`, `AuthProvider`/`useAuth`, `RequireAuth`, login page with the demo accounts, placeholder offers/purchases pages, the route table (`/login`, `/offers`, `/purchases`, `/checkout/result`, catch-all to `/offers`), Vite `/api`+`/health` proxy, and test helpers (`mockFetch`, `renderRouter` with a fresh query client). Data routers were replaced by `useRoutes(routes)` after react-router's client-side `Request` hit a jsdom `AbortSignal` realm error under Vitest. Tests: `apps/web/src/routes.test.tsx` (3), written first and watched fail; `npm run verify` then exited 0 (API 48/48, mock-pay 6/6, web 3/3, build passes). Committed after explicit human approval.
 
+## 2026-12-11 — Task 11: offers UI with filters and countdowns
+
+- Tool: OpenCode session using the executing-plans and test-driven-development skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+@executing-plans start Task 11
+```
+
+- Action: implemented Task 11 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `9507596`) on branch `feat/dropvault-lite`: `OffersPage` keeps search/game/category/date/live-only filters in the URL via `useSearchParams` (search debounced 300 ms through a local input state), fetches games and offers with TanStack Query (`['offers', filters]`), and renders `OfferCard`s with price, live stock and an upcoming-drop `Countdown`; reserve is disabled for non-live or sold-out offers and wired as a no-op until Task 12's dialog. Tests: `apps/web/src/offers.test.tsx` (4: the brief's two page tests — including asserting every filter reaches the `/api/offers` query string — plus the two `formatDuration` units), written first and watched fail; `npm run verify` then exited 0 (API 48/48, mock-pay 6/6, web 7/7, build passes). Committed after explicit human approval.
+
