@@ -175,6 +175,58 @@ describe('Payment webhook', () => {
     expect(fresh.soldUnits).toBe(0);
   });
 
+  it('parallel duplicate webhooks with the same event id create exactly one order', async () => {
+    const reservation = await reserveAs(ctx.app, token, offer.id, 1);
+    const payment = await startPayment(ctx.app, token, reservation.id);
+
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        postWebhook(ctx.app, {
+          eventId: 'evt-parallel',
+          paymentId: payment.id,
+          type: 'payment.succeeded',
+        }),
+      ),
+    );
+
+    for (const res of responses) {
+      expect(res.statusCode).toBe(200);
+    }
+    const outcomes = responses.map((res) => res.json().outcome);
+    expect(outcomes.filter((outcome) => outcome === 'CONFIRMED')).toHaveLength(1);
+    expect(outcomes.filter((outcome) => outcome === 'DUPLICATE')).toHaveLength(4);
+    expect(await db.order.count()).toBe(1);
+  });
+
+  it('parallel webhooks with different event ids create exactly one order', async () => {
+    const reservation = await reserveAs(ctx.app, token, offer.id, 1);
+    const payment = await startPayment(ctx.app, token, reservation.id);
+
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, (_unused, index) =>
+        postWebhook(ctx.app, {
+          eventId: `evt-parallel-${index}`,
+          paymentId: payment.id,
+          type: 'payment.succeeded',
+        }),
+      ),
+    );
+
+    for (const res of responses) {
+      expect(res.statusCode).toBe(200);
+    }
+    const outcomes = responses.map((res) => res.json().outcome);
+    expect(outcomes.filter((outcome) => outcome === 'CONFIRMED')).toHaveLength(1);
+    expect(
+      outcomes.filter((outcome) => outcome === 'ALREADY_CONFIRMED'),
+    ).toHaveLength(4);
+    expect(await db.order.count()).toBe(1);
+
+    const fresh = await db.offer.findUniqueOrThrow({ where: { id: offer.id } });
+    expect(fresh.soldUnits).toBe(1);
+    expect(fresh.reservedUnits).toBe(0);
+  });
+
   it('rejects an invalid webhook body', async () => {
     const reservation = await reserveAs(ctx.app, token, offer.id, 1);
     const payment = await startPayment(ctx.app, token, reservation.id);

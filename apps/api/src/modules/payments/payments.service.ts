@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import type { Payment, PrismaClient } from '@prisma/client';
+import { Prisma, type Payment, type PrismaClient } from '@prisma/client';
 import type {
   PaymentDto,
   PaymentStatusDto,
@@ -81,15 +81,35 @@ export class PaymentService {
       return this.toPaymentDto(existing);
     }
 
-    const payment = await this.repository.createPayment({
-      reservationId,
-      playerId,
-      amountCents: reservation.offer.priceCents * reservation.quantity,
-      currency: reservation.offer.currency,
-      providerToken: randomBytes(24).toString('base64url'),
-    });
+    try {
+      const payment = await this.repository.createPayment({
+        reservationId,
+        playerId,
+        amountCents: reservation.offer.priceCents * reservation.quantity,
+        currency: reservation.offer.currency,
+        providerToken: randomBytes(24).toString('base64url'),
+      });
 
-    return this.toPaymentDto(payment);
+      return this.toPaymentDto(payment);
+    } catch (error) {
+      // A concurrent start for the same reservation can win the create
+      // race; reuse its payment instead of surfacing the unique violation.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const raced =
+          await this.repository.findPaymentByReservationId(reservationId);
+        if (raced?.status === 'PENDING') {
+          return this.toPaymentDto(raced);
+        }
+        if (raced) {
+          throw paymentNotPending();
+        }
+      }
+
+      throw error;
+    }
   }
 
   async getPublic(paymentId: string, token: string): Promise<PublicPaymentDto> {

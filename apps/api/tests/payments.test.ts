@@ -79,6 +79,27 @@ describe('Payments', () => {
     expect(res.json().payment.status).toBe('PENDING');
   });
 
+  it('concurrent payment starts reuse one payment instead of erroring', async () => {
+    const reservation = await reserveAs(ctx.app, token, offer.id, 1);
+
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        ctx.app.inject({
+          method: 'POST',
+          url: `/api/reservations/${reservation.id}/payment`,
+          cookies: { dv_session: token },
+        }),
+      ),
+    );
+
+    for (const res of responses) {
+      expect(res.statusCode).toBe(201);
+    }
+    const ids = new Set(responses.map((res) => res.json().payment.id));
+    expect(ids.size).toBe(1);
+    expect(await db.payment.count()).toBe(1);
+  });
+
   it('reuses the pending payment for a reservation', async () => {
     const reservation = await reserveAs(ctx.app, token, offer.id, 1);
 

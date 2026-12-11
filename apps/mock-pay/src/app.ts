@@ -79,6 +79,9 @@ function payPage(paymentId: string, payment: PublicPayment): string {
       <input type="hidden" name="outcome" value="fail">
       <button type="submit">Fail</button>
     </form>
+    <form method="post" action="${escapeHtml(`${action}/retry`)}">
+      <button type="submit">Retry webhook (duplicate)</button>
+    </form>
   </main>
 </body>
 </html>`;
@@ -101,12 +104,20 @@ export function buildProviderApp(deps: ProviderDeps): Express {
   };
 
   const createEvent = (paymentId: string, outcome: string): WebhookEvent => {
+    const type =
+      outcome === 'succeed' ? 'payment.succeeded' : 'payment.failed';
     const existing = events.get(paymentId);
 
     return {
-      eventId: existing?.eventId ?? randomUUID(),
+      // Reuse the id only for the same outcome (resubmission/retry); a
+      // changed outcome is a new provider event and must not be swallowed
+      // as a duplicate of the previous one.
+      eventId:
+        existing?.eventId && existing.type === type
+          ? existing.eventId
+          : randomUUID(),
       paymentId,
-      type: outcome === 'succeed' ? 'payment.succeeded' : 'payment.failed',
+      type,
       occurredAt: new Date().toISOString(),
     };
   };

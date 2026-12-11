@@ -133,6 +133,31 @@ describe('mock-pay provider', () => {
     expect(retried.type).toBe('payment.succeeded');
   });
 
+  it('mints a new event id when the outcome changes', async () => {
+    const { fetchImpl, calls } = stubFetch();
+    const app = buildProviderApp({
+      apiUrl: API_URL,
+      webUrl: WEB_URL,
+      fetchImpl,
+    });
+
+    await request(app)
+      .post('/pay/pay_1')
+      .type('form')
+      .send({ outcome: 'fail' });
+    await request(app)
+      .post('/pay/pay_1')
+      .type('form')
+      .send({ outcome: 'succeed' });
+
+    expect(calls).toHaveLength(2);
+    const first = JSON.parse(String(calls[0].init.body));
+    const second = JSON.parse(String(calls[1].init.body));
+    expect(first.type).toBe('payment.failed');
+    expect(second.type).toBe('payment.succeeded');
+    expect(second.eventId).not.toBe(first.eventId);
+  });
+
   it('renders the pay page from the public payment endpoint and escapes HTML', async () => {
     const fetchImpl = vi.fn(async () =>
       new Response(
@@ -169,5 +194,7 @@ describe('mock-pay provider', () => {
     expect(response.text).toContain('USD 20.00');
     expect(response.text).toContain('value="succeed"');
     expect(response.text).toContain('value="fail"');
+    expect(response.text).toContain('action="/pay/pay_1/retry"');
+    expect(response.text).toMatch(/retry webhook/i);
   });
 });
