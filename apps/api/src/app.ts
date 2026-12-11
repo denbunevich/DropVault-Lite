@@ -13,6 +13,7 @@ import { OffersService } from './modules/offers/offers.service';
 import { registerPublicPaymentRoutes } from './modules/payments/payments.public';
 import { registerPaymentRoutes } from './modules/payments/payments.routes';
 import { PaymentService } from './modules/payments/payments.service';
+import { registerWebhookRoutes } from './modules/payments/payments.webhook';
 import { startExpirySweeper } from './modules/reservations/reservations.expiry';
 import { registerReservationRoutes } from './modules/reservations/reservations.routes';
 import { ReservationService } from './modules/reservations/reservations.service';
@@ -62,6 +63,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerReservationRoutes(app, { reservationService, requirePlayer });
   await registerPaymentRoutes(app, { paymentService, requirePlayer });
   await registerPublicPaymentRoutes(app, { paymentService });
+  await registerWebhookRoutes(app, { paymentService });
 
   app.get('/health', async () => ({ ok: true }));
 

@@ -72,3 +72,23 @@ export function tokenFromPayUrl(payUrl: string): string {
 
   return token;
 }
+
+export interface WebhookInput {
+  eventId: string;
+  paymentId: string;
+  type: 'payment.succeeded' | 'payment.failed';
+  occurredAt?: string;
+}
+
+export async function postWebhook(app: FastifyInstance, input: WebhookInput) {
+  return app.inject({
+    method: 'POST',
+    url: '/webhooks/payments',
+    payload: {
+      eventId: input.eventId,
+      paymentId: input.paymentId,
+      type: input.type,
+      occurredAt: input.occurredAt ?? '2026-12-10T12:00:00.000Z',
+    },
+  });
+}

@@ -15,6 +15,13 @@ import {
   reservationExpired,
 } from './payments.schemas';
 
+export type WebhookOutcome =
+  | 'CONFIRMED'
+  | 'FAILED'
+  | 'DUPLICATE'
+  | 'LATE_SUCCEEDED'
+  | 'ALREADY_CONFIRMED';
+
 function tokensMatch(expected: string, provided: string): boolean {
   const expectedBuffer = Buffer.from(expected);
   const providedBuffer = Buffer.from(provided);
@@ -116,6 +123,18 @@ export class PaymentService {
       status: payment.status,
       orderId: payment.reservation.order?.id ?? null,
     };
+  }
+
+  async handleWebhook(input: {
+    eventId: string;
+    paymentId: string;
+    type: 'payment.succeeded' | 'payment.failed';
+    occurredAt: string;
+  }): Promise<WebhookOutcome> {
+    return this.repository.handleWebhook({
+      ...input,
+      now: this.clock.now(),
+    });
   }
 
   private toPaymentDto(payment: Payment): PaymentDto {

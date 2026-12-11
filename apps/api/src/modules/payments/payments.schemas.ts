@@ -18,6 +18,10 @@ export function paymentNotPending(): AppError {
   );
 }
 
+export function invalidWebhook(): AppError {
+  return new AppError(400, 'INVALID_WEBHOOK', 'Invalid webhook payload');
+}
+
 export function reservationExpired(): AppError {
   return new AppError(
     409,

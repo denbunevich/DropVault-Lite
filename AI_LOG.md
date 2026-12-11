@@ -244,3 +244,14 @@ start Task 6
 
 - Action: implemented Task 7 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `c256d7f`) on branch `feat/dropvault-lite`: `apps/api/src/modules/payments/{payments.service,payments.repository,payments.routes,payments.public,payments.schemas}.ts` with owner-checked payment start, the public pay endpoint and payment status, wired in `apps/api/src/app.ts`; rebuilt `apps/mock-pay` as `buildProviderApp` (`GET /pay/:id`, `POST /pay/:id`, `POST /pay/:id/retry`, `GET /health`) with HTML escaping and one provider event id per payment. Tests: `apps/api/tests/payments.test.ts` (6) and `apps/mock-pay/test/app.test.ts` (6), written first and watched fail (API 404s, missing provider module). During GREEN the status test caught a real schema mistake: `Order` hangs off `Reservation`, not `Payment`, so the query was corrected to `reservation.order`. `npm run verify` green (API 39/39, mock-pay 6/6, web 1/1, build passes). Committed after explicit human approval.
 
+## 2026-12-11 — Task 8: idempotent webhook confirmation, duplicate and late success
+
+- Tool: OpenCode session using the executing-plans, test-driven-development and verification-before-completion skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+@executing-plans start Task 8
+```
+
+- Action: implemented Task 8 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `6a055d0`) on branch `feat/dropvault-lite`: `PaymentRepository.handleWebhook` owns one transaction (duplicate pre-check plus a racing-`P2002` guard, reservation row lock, `CONFIRMED`/`FAILED`/`LATE_SUCCEEDED`/`ALREADY_CONFIRMED` outcomes), `PaymentService.handleWebhook` delegates with the injected clock, and `registerWebhookRoutes` serves `POST /webhooks/payments` with no auth pre-handler. Tests: `apps/api/tests/webhook.test.ts` (6) plus a `postWebhook` helper, written first and watched fail with 404s; the file then passed 6/6 five consecutive runs and `npm run verify` exited 0. Committed after explicit human approval.
+
