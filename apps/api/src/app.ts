@@ -11,6 +11,8 @@ import { registerGameRoutes } from './modules/games/games.routes';
 import { registerOfferRoutes } from './modules/offers/offers.routes';
 import { OffersService } from './modules/offers/offers.service';
 import { registerPublicPaymentRoutes } from './modules/payments/payments.public';
+import { registerPurchaseRoutes } from './modules/purchases/purchases.routes';
+import { PurchasesService } from './modules/purchases/purchases.service';
 import { registerPaymentRoutes } from './modules/payments/payments.routes';
 import { PaymentService } from './modules/payments/payments.service';
 import { registerWebhookRoutes } from './modules/payments/payments.webhook';
@@ -56,6 +58,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     reservationService,
     providerBaseUrl: config.mockProviderUrl,
   });
+  const purchasesService = new PurchasesService({ db: deps.db });
 
   await registerAuthRoutes(app, { authService, requirePlayer });
   await registerOfferRoutes(app, { offersService });
@@ -64,6 +67,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerPaymentRoutes(app, { paymentService, requirePlayer });
   await registerPublicPaymentRoutes(app, { paymentService });
   await registerWebhookRoutes(app, { paymentService });
+  await registerPurchaseRoutes(app, { purchasesService, requirePlayer });
 
   app.get('/health', async () => ({ ok: true }));
 

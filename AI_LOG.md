@@ -255,3 +255,14 @@ start Task 6
 
 - Action: implemented Task 8 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `6a055d0`) on branch `feat/dropvault-lite`: `PaymentRepository.handleWebhook` owns one transaction (duplicate pre-check plus a racing-`P2002` guard, reservation row lock, `CONFIRMED`/`FAILED`/`LATE_SUCCEEDED`/`ALREADY_CONFIRMED` outcomes), `PaymentService.handleWebhook` delegates with the injected clock, and `registerWebhookRoutes` serves `POST /webhooks/payments` with no auth pre-handler. Tests: `apps/api/tests/webhook.test.ts` (6) plus a `postWebhook` helper, written first and watched fail with 404s; the file then passed 6/6 five consecutive runs and `npm run verify` exited 0. Committed after explicit human approval.
 
+## 2026-12-11 — Task 9: purchases API and cross-player authorization
+
+- Tool: OpenCode session using the executing-plans and test-driven-development skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+@executing-plans start Task 9
+```
+
+- Action: implemented Task 9 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `4e7f6f2`) on branch `feat/dropvault-lite`: `apps/api/src/modules/purchases/{purchases.repository,purchases.mapper,purchases.service,purchases.routes}.ts` with `GET /api/purchases` (auth, newest first, mapped through `toOrderDto`), wired in `apps/api/src/app.ts`. Ownership on reservation/payment routes was already enforced by Tasks 5/7, so no tightening was needed; `apps/api/tests/purchases.test.ts` (3) pins it — two players confirmed through the webhook, each list contains only the caller's orders, and cross-player reservation/payment reads return 404. Tests were written first and watched fail with 404 for `/api/purchases`; `npm run verify` then exited 0 (API 48/48, mock-pay 6/6, web 1/1, build passes). Committed after explicit human approval.
+
