@@ -21,3 +21,76 @@ body {
 .placeholder h1 {
   margin: 0 0 0.5rem;
 }
+
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+
+.auth-page {
+  display: grid;
+  place-content: center;
+  min-height: 100vh;
+  padding: 1rem;
+}
+
+.auth-card {
+  width: min(22rem, 100%);
+  display: grid;
+  gap: 0.75rem;
+  background: #171b2e;
+  border: 1px solid #262c47;
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.auth-card h1 {
+  margin: 0;
+}
+
+.auth-hint {
+  margin: 0;
+  color: #aeb6d8;
+  font-size: 0.9rem;
+}
+
+.auth-card form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.auth-card label {
+  font-size: 0.85rem;
+  color: #aeb6d8;
+}
+
+.auth-card input {
+  background: #0f1220;
+  border: 1px solid #262c47;
+  border-radius: 8px;
+  color: #f4f6ff;
+  padding: 0.55rem 0.7rem;
+}
+
+.auth-card button {
+  margin-top: 0.5rem;
+  background: #6c5cff;
+  border: 0;
+  border-radius: 8px;
+  color: #ffffff;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.6rem 1rem;
+}
+
+.auth-card button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.form-alert {
+  margin: 0;
+  color: #ff9c9c;
+  font-size: 0.9rem;
+}

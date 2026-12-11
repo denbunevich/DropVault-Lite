@@ -266,3 +266,14 @@ start Task 6
 
 - Action: implemented Task 9 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `4e7f6f2`) on branch `feat/dropvault-lite`: `apps/api/src/modules/purchases/{purchases.repository,purchases.mapper,purchases.service,purchases.routes}.ts` with `GET /api/purchases` (auth, newest first, mapped through `toOrderDto`), wired in `apps/api/src/app.ts`. Ownership on reservation/payment routes was already enforced by Tasks 5/7, so no tightening was needed; `apps/api/tests/purchases.test.ts` (3) pins it — two players confirmed through the webhook, each list contains only the caller's orders, and cross-player reservation/payment reads return 404. Tests were written first and watched fail with 404 for `/api/purchases`; `npm run verify` then exited 0 (API 48/48, mock-pay 6/6, web 1/1, build passes). Committed after explicit human approval.
 
+## 2026-12-11 — Task 10: web app shell, login and protected routes
+
+- Tool: OpenCode session using the executing-plans, test-driven-development and systematic-debugging skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+@executing-plans start Task 10
+```
+
+- Action: implemented Task 10 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `be83be3`) on branch `feat/dropvault-lite`: typed `api` client with `RequestError`, `AuthProvider`/`useAuth`, `RequireAuth`, login page with the demo accounts, placeholder offers/purchases pages, the route table (`/login`, `/offers`, `/purchases`, `/checkout/result`, catch-all to `/offers`), Vite `/api`+`/health` proxy, and test helpers (`mockFetch`, `renderRouter` with a fresh query client). Data routers were replaced by `useRoutes(routes)` after react-router's client-side `Request` hit a jsdom `AbortSignal` realm error under Vitest. Tests: `apps/web/src/routes.test.tsx` (3), written first and watched fail; `npm run verify` then exited 0 (API 48/48, mock-pay 6/6, web 3/3, build passes). Committed after explicit human approval.
+

@@ -1,8 +1,19 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, useRoutes } from 'react-router-dom';
+import { routes } from './routes';
+
+const queryClient = new QueryClient();
+
+export function AppRoutes() {
+  return useRoutes(routes);
+}
+
 export function App() {
   return (
-    <main className="placeholder">
-      <h1>DropVault Lite</h1>
-      <p>Limited drops for Nova Strike and Arcane Realms are coming soon.</p>
-    </main>
+    <BrowserRouter>
+      <QueryClientProvider client={queryClient}>
+        <AppRoutes />
+      </QueryClientProvider>
+    </BrowserRouter>
   );
 }
