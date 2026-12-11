@@ -10,6 +10,7 @@ import { AuthService } from './modules/auth/auth.service';
 import { registerGameRoutes } from './modules/games/games.routes';
 import { registerOfferRoutes } from './modules/offers/offers.routes';
 import { OffersService } from './modules/offers/offers.service';
+import { startExpirySweeper } from './modules/reservations/reservations.expiry';
 import { registerReservationRoutes } from './modules/reservations/reservations.routes';
 import { ReservationService } from './modules/reservations/reservations.service';
 
@@ -35,11 +36,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     sessionTtlDays: config.sessionTtlDays,
   });
   const requirePlayer = createRequirePlayer(authService);
-  const offersService = new OffersService({ db: deps.db, clock });
   const reservationService = new ReservationService({
     db: deps.db,
     clock,
     ttlMinutes: deps.reservationTtlMinutes ?? config.reservationTtlMinutes,
+  });
+  const offersService = new OffersService({
+    db: deps.db,
+    clock,
+    expireDue: () => reservationService.expireDue(),
   });
 
   await registerAuthRoutes(app, { authService, requirePlayer });
@@ -48,6 +53,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerReservationRoutes(app, { reservationService, requirePlayer });
 
   app.get('/health', async () => ({ ok: true }));
+
+  const shouldSweep =
+    deps.startSweeper !== false && process.env.NODE_ENV !== 'test';
+  if (shouldSweep) {
+    const sweeper = startExpirySweeper({
+      service: reservationService,
+      intervalMs: config.expirySweepIntervalMs,
+      logger: app.log,
+    });
+    app.addHook('onClose', async () => {
+      clearInterval(sweeper);
+    });
+  }
 
   return app;
 }

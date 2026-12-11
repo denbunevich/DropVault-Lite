@@ -222,3 +222,14 @@ start work on Task 5
 
 - Action: implemented Task 5 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `b5e7356`) on branch `feat/dropvault-lite`: `apps/api/src/modules/reservations/{reservations.service,reservations.repository,reservations.routes,reservations.schemas}.ts`, wired in `apps/api/src/app.ts`, with `apps/api/tests/{fake-clock,helpers,oversell.test}.ts`. Wrote the failing test first (all 6 failed with 404), then implemented the atomic conditional claim and expiry release. Targeted file passed 6/6 five consecutive runs; full API suite 28/28; `npm run verify` green. Committed after explicit human approval as a single commit that also carries the pending documentation fixes.
 
+## 2026-12-11 — Task 6: reservation expiry with a controlled clock
+
+- Tool: OpenCode session using the executing-plans and test-driven-development skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+start Task 6
+```
+
+- Action: implemented Task 6 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `0827f3e`) on branch `feat/dropvault-lite`: lazy expiry before every offer read, `ReservationService/Repository.expireDue`, `apps/api/src/modules/reservations/reservations.expiry.ts` (interval sweeper with error logging), sweeper lifecycle in `buildApp`, and `apps/api/tests/expiry.test.ts` (expiry behaviour plus a deterministic sweeper test). Wrote the failing tests first, then implemented; expiry file passed 5/5 three sequential runs, full API suite 33/33, `npm run verify` exit 0. Committed after explicit human approval.
+

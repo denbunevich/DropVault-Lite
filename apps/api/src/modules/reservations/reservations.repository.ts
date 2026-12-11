@@ -13,8 +13,9 @@ interface ReserveInput {
   now: Date;
 }
 
-interface ExpiredReservationRow {
+interface DueReservationRow {
   id: string;
+  offerId: string;
   quantity: number;
 }
 
@@ -79,8 +80,8 @@ export class ReservationRepository {
     offerId: string,
     now: Date,
   ): Promise<number> {
-    const due = await tx.$queryRaw<ExpiredReservationRow[]>`
-      SELECT id, quantity
+    const due = await tx.$queryRaw<DueReservationRow[]>`
+      SELECT id, "offerId", quantity
       FROM "Reservation"
       WHERE "offerId" = ${offerId}::uuid
         AND status = 'ACTIVE'
@@ -89,21 +90,58 @@ export class ReservationRepository {
       FOR UPDATE SKIP LOCKED
     `;
 
-    if (due.length === 0) {
-      return 0;
+    await this.release(tx, due);
+    return due.length;
+  }
+
+  expireDue(now: Date, limit = 100): Promise<number> {
+    return this.db.$transaction(async (tx) => {
+      const due = await tx.$queryRaw<DueReservationRow[]>`
+        SELECT id, "offerId", quantity
+        FROM "Reservation"
+        WHERE status = 'ACTIVE'
+          AND "expiresAt" <= ${now}
+        ORDER BY "expiresAt" ASC
+        LIMIT ${limit}
+        FOR UPDATE SKIP LOCKED
+      `;
+
+      await this.release(tx, due);
+      return due.length;
+    });
+  }
+
+  /**
+   * Marks locked rows EXPIRED and returns their units to every affected offer.
+   * `SKIP LOCKED` only hides rows another transaction is already changing, so
+   * the totals stay consistent with the `CHECK` constraint.
+   */
+  private async release(
+    tx: Prisma.TransactionClient,
+    rows: DueReservationRow[],
+  ): Promise<void> {
+    if (rows.length === 0) {
+      return;
     }
 
     await tx.reservation.updateMany({
-      where: { id: { in: due.map((row) => row.id) } },
+      where: { id: { in: rows.map((row) => row.id) } },
       data: { status: 'EXPIRED' },
     });
 
-    const units = due.reduce((sum, row) => sum + row.quantity, 0);
-    await tx.offer.update({
-      where: { id: offerId },
-      data: { reservedUnits: { decrement: units } },
-    });
+    const unitsByOffer = new Map<string, number>();
+    for (const row of rows) {
+      unitsByOffer.set(
+        row.offerId,
+        (unitsByOffer.get(row.offerId) ?? 0) + row.quantity,
+      );
+    }
 
-    return due.length;
+    for (const [offerId, units] of unitsByOffer) {
+      await tx.offer.update({
+        where: { id: offerId },
+        data: { reservedUnits: { decrement: units } },
+      });
+    }
   }
 }

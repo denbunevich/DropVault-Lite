@@ -60,4 +60,8 @@ export class ReservationService {
   ): Promise<number> {
     return this.repository.expireOfferInTx(tx, offerId, now);
   }
+
+  expireDue(limit = 100): Promise<number> {
+    return this.repository.expireDue(this.clock.now(), limit);
+  }
 }

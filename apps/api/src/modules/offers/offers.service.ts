@@ -10,13 +10,21 @@ export type { OfferFilters } from './offers.repository';
 export class OffersService {
   private readonly db: PrismaClient;
   private readonly clock: Clock;
+  private readonly expireDue: () => Promise<number>;
 
-  constructor(deps: { db: PrismaClient; clock: Clock }) {
+  constructor(deps: {
+    db: PrismaClient;
+    clock: Clock;
+    expireDue: () => Promise<number>;
+  }) {
     this.db = deps.db;
     this.clock = deps.clock;
+    this.expireDue = deps.expireDue;
   }
 
   async list(filters: OfferFilters): Promise<OfferDto[]> {
+    await this.expireDue();
+
     const now = this.clock.now();
     const effectiveFilters = filters.liveOnly
       ? {
@@ -30,6 +38,8 @@ export class OffersService {
   }
 
   async getById(id: string): Promise<OfferDto | null> {
+    await this.expireDue();
+
     const now = this.clock.now();
     const offer = await findOfferById(this.db, id);
     return offer ? toOfferDto(offer, now) : null;
