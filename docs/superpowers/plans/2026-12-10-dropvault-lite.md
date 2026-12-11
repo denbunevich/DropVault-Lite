@@ -10,6 +10,8 @@
 
 **Spec:** `docs/specs/dropvault-lite-brief.md` (transcribed from `FullStack_DropVault_Lite_Candidate_Brief.pdf`).
 
+**Design:** `docs/superpowers/specs/2026-12-11-api-feature-modules-design.md` (API feature-module layout).
+
 ## Global Constraints
 
 - Node.js >= 20, npm >= 10. PostgreSQL 16 from `docker-compose.yml`. Commit `package-lock.json`.
@@ -64,17 +66,18 @@ dropvault-lite/
 │  ├─ prisma/schema.prisma
 │  ├─ prisma/migrations/...         # includes CHECK constraints
 │  ├─ prisma/seed.ts
-│  ├─ src/app.ts                    # buildApp(), route registration
-│  ├─ src/server.ts                 # process entry point + sweeper
-│  ├─ src/config.ts
-│  ├─ src/db.ts
-│  ├─ src/clock.ts
-│  ├─ src/errors.ts
-│  ├─ src/auth/                     # AuthService, cookie auth hook
-│  ├─ src/offers/                   # listOffers, routes
-│  ├─ src/reservations/             # ReservationService, expiry, routes
-│  ├─ src/payments/                 # PaymentService, webhook, routes
-│  ├─ src/purchases/                # purchases route
+│  ├─ src/app.ts                    # composition root: buildApp(), plugins + modules
+│  ├─ src/server.ts                 # process entry point + sweeper lifecycle
+│  ├─ src/core/{clock,config,db,errors}.ts
+│  ├─ src/plugins/{error-handler,auth}.ts
+│  ├─ src/modules/
+│  │  ├─ auth/{auth.routes,auth.service,auth.repository,session}.ts
+│  │  ├─ offers/{offers.routes,offers.service,offers.repository,offers.mapper,offers.schemas}.ts
+│  │  ├─ games/{games.routes,games.repository}.ts
+│  │  ├─ reservations/{reservations.routes,reservations.service,reservations.repository,reservations.expiry,reservations.schemas}.ts
+│  │  ├─ payments/{payments.routes,payments.service,payments.repository,payments.webhook,payments.public,payments.schemas}.ts
+│  │  └─ purchases/{purchases.routes,purchases.service,purchases.repository,purchases.mapper}.ts
+│  ├─ src/types/fastify.d.ts        # request.player typing only
 │  └─ tests/                        # integration + proof tests, factories
 ├─ apps/web/
 │  ├─ package.json
@@ -102,7 +105,7 @@ dropvault-lite/
 **Files:**
 - Create: `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `docker-compose.yml`, `docker/init-test-db.sql`
 - Create: `packages/shared/package.json`, `packages/shared/src/index.ts`
-- Create: `apps/api/package.json`, `apps/api/tsconfig.json`, `apps/api/vitest.config.ts`, `apps/api/prisma/schema.prisma`, `apps/api/src/{config,db,clock,errors,app,server}.ts`, `apps/api/tests/{setup,global-setup,health.test}.ts`
+- Create: `apps/api/package.json`, `apps/api/tsconfig.json`, `apps/api/vitest.config.ts`, `apps/api/prisma/schema.prisma`, `apps/api/src/{app,server}.ts`, `apps/api/src/core/{config,db,clock,errors}.ts`, `apps/api/tests/{setup,global-setup,health.test}.ts`
 - Create: minimal `apps/web` (Vite React placeholder) and `apps/mock-pay` (Express `/health` placeholder) so the root `npm run dev` works from day one
 - Create: `CLAUDE.md`, `AGENTS.md` and `AI_LOG.md` skeletons; append real prompts to `AI_LOG.md` after each task instead of reconstructing them at the end
 
@@ -110,8 +113,8 @@ dropvault-lite/
 - Consumes: nothing.
 - Produces:
   - `packages/shared/src/index.ts`: `OfferCategory`, `ReservationStatus`, `OrderStatus`, `PaymentStatus`, `PlayerDto`, `GameDto`, `OfferDto`, `ReservationDto`, `PaymentDto`, `PaymentStatusDto`, `PublicPaymentDto`, `OrderDto`.
-  - `apps/api/src/clock.ts`: `interface Clock { now(): Date }`, `const systemClock: Clock`.
-  - `apps/api/src/errors.ts`: `class AppError extends Error { constructor(statusCode: number, code: string, message: string) }`.
+  - `apps/api/src/core/clock.ts`: `interface Clock { now(): Date }`, `const systemClock: Clock`.
+  - `apps/api/src/core/errors.ts`: `class AppError extends Error { constructor(statusCode: number, code: string, message: string) }`.
   - `apps/api/src/app.ts`: `interface AppDeps { db: PrismaClient; clock?: Clock; startSweeper?: boolean }`, `function buildApp(deps: AppDeps): Promise<FastifyInstance>`.
   - `GET /health` → `200 { "ok": true }`.
 
@@ -285,7 +288,7 @@ Expected: FAIL because `../src/app` does not exist yet.
 
 - [ ] **Step 6: Implement the API shell**
 
-`app.ts` registers a JSON error handler, `@fastify/cookie`, decorates `app.db` with the injected client, registers the health route, and returns the app. `server.ts` constructs one `PrismaClient`, calls `buildApp({ db, clock: systemClock })`, listens on `config.port` (`0.0.0.0`), and closes the app and database on `SIGINT`/`SIGTERM`.
+`app.ts` registers `@fastify/cookie`, the JSON error handler, and the health route; module registration arrives in Tasks 3–4 and the error handler moves to `plugins/error-handler.ts` in Task 4b. `core/` holds `config`, `db`, `clock` and `errors`. `server.ts` constructs one `PrismaClient`, calls `buildApp({ db, clock: systemClock })`, listens on `config.port` (`0.0.0.0`), and closes the app and database on `SIGINT`/`SIGTERM`.
 
 The error handler maps `AppError` to `{ error: { code, message } }` with its status; unknown errors return `500 { error: { code: 'INTERNAL', message: 'Internal error' } }` and are logged.
 
@@ -395,15 +398,16 @@ git commit -m "feat: seed two games, forty offers and two players"
 ### Task 3: Login and server-side sessions
 
 **Files:**
-- Create: `apps/api/src/auth/{service,session,hook}.ts`, `apps/api/src/routes/auth.ts`, `apps/api/src/types/fastify.d.ts`
+- Create: `apps/api/src/modules/auth/{auth.service,auth.repository,session}.ts`, `apps/api/src/modules/auth/auth.routes.ts`, `apps/api/src/plugins/auth.ts`, `apps/api/src/types/fastify.d.ts`
 - Create: `apps/api/tests/auth.test.ts`
 - Modify: `apps/api/src/app.ts`
 
 **Interfaces:**
 - Consumes: `Player`, `Session`; `Clock`; factories and `db` helper.
 - Produces:
+  - `class AuthRepository { constructor(db: PrismaClient); findPlayerByUsername(username: string): Promise<Player | null>; createSession(input: { tokenHash: string; playerId: string; expiresAt: Date }): Promise<void>; findSessionWithPlayer(tokenHash: string): Promise<(Session & { player: Player }) | null>; deleteSession(id: string): Promise<void>; deleteSessionsByTokenHash(tokenHash: string): Promise<void> }`
   - `class AuthService { constructor(deps: { db: PrismaClient; clock: Clock; sessionTtlDays: number }); login(username: string, password: string): Promise<{ player: PlayerDto; token: string; expiresAt: Date }>; authenticate(token: string): Promise<PlayerDto | null>; logout(token: string): Promise<void> }`
-  - Fastify `requirePlayer` pre-handler; routes `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`.
+  - `createRequirePlayer(authService: AuthService)` in `apps/api/src/plugins/auth.ts`; routes `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` registered by `registerAuthRoutes(app, { authService, requirePlayer })`.
   - Cookie name `dv_session`, `httpOnly: true`, `sameSite: 'lax'`, `path: '/'`, `secure` only when `NODE_ENV === 'production'`, max-age from `sessionTtlDays`.
 
 - [ ] **Step 1: Write the failing auth tests**
@@ -451,7 +455,7 @@ Expected: FAIL with 404 for the auth routes.
 
 - [ ] **Step 3: Implement sessions and auth routes**
 
-Store only a SHA-256 hash of the session token. `authenticate` joins the player, rejects `expiresAt <= clock.now()`, and deletes expired rows lazily. `requirePlayer` reads `request.cookies.dv_session`, calls `authenticate`, sets `request.player`, and returns `401 UNAUTHENTICATED` otherwise. Extend Fastify’s types with `player: PlayerDto | null` and `db: PrismaClient`.
+Store only a SHA-256 hash of the session token in `modules/auth/session.ts`. `AuthService` owns the login/authenticate/logout use cases and delegates all Prisma reads and writes to `AuthRepository`. `authenticate` rejects `expiresAt <= clock.now()` and deletes expired rows lazily. `requirePlayer` in `plugins/auth.ts` reads `request.cookies.dv_session`, calls `authenticate`, sets `request.player`, and returns `401 UNAUTHENTICATED` otherwise. Extend Fastify’s types with `player: PlayerDto | null`; do not decorate `db` or `clock` on the instance.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -462,7 +466,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add apps/api/src/auth apps/api/src/routes/auth.ts apps/api/src/types apps/api/src/app.ts apps/api/tests/auth.test.ts
+git add apps/api/src/modules/auth apps/api/src/plugins/auth.ts apps/api/src/types apps/api/src/app.ts apps/api/tests/auth.test.ts
 git commit -m "feat: add seeded-player login with server-side sessions"
 ```
 
@@ -471,15 +475,20 @@ git commit -m "feat: add seeded-player login with server-side sessions"
 ### Task 4: Offer list API with search, filters and live state
 
 **Files:**
-- Create: `apps/api/src/offers/{repository,routes}.ts`
+- Create: `apps/api/src/modules/offers/{offers.routes,offers.service,offers.repository,offers.mapper,offers.schemas}.ts`
+- Create: `apps/api/src/modules/games/{games.routes,games.repository}.ts`
 - Create: `apps/api/tests/offers.test.ts`
 - Modify: `apps/api/src/app.ts`
 
 **Interfaces:**
 - Consumes: `OfferDto`, `GameDto`; `Clock`.
 - Produces:
-  - `interface OfferFilters { search?: string; gameId?: string; category?: OfferCategory; opensFrom?: Date; opensTo?: Date; liveOnly?: boolean }`
-  - `listOffers(db: PrismaClient, filters: OfferFilters, now: Date): Promise<OfferDto[]>`
+  - `interface OfferFilters { search?: string; gameId?: string; category?: OfferCategory; opensFrom?: Date; opensTo?: Date; liveOnly?: boolean }` in `offers.service.ts`.
+  - `class OffersService { constructor(deps: { db: PrismaClient; clock: Clock }); list(filters: OfferFilters): Promise<OfferDto[]>; getById(id: string): Promise<OfferDto | null> }`
+  - `findOffers(db: PrismaClient, filters: OfferFilters): Promise<OfferWithGame[]>`, `findOfferById(db: PrismaClient, id: string): Promise<OfferWithGame | null>` in `offers.repository.ts`, where `type OfferWithGame = Prisma.OfferGetPayload<{ include: { game: true } }>`.
+  - `toOfferDto(offer: OfferWithGame, now: Date): OfferDto` in `offers.mapper.ts`.
+  - `offersQuerySchema`, `offerIdSchema` in `offers.schemas.ts`.
+  - `registerOfferRoutes(app, { offersService })`; `registerGameRoutes(app, { db })`; `listGames(db: PrismaClient): Promise<GameDto[]>` in `games.repository.ts`.
   - `GET /api/offers` → `{ offers: OfferDto[] }`, sorted by `opensAt` ascending.
   - `GET /api/offers/:id` → `{ offer: OfferDto }` or `404 OFFER_NOT_FOUND`.
   - `GET /api/games` → `{ games: GameDto[] }`.
@@ -514,7 +523,7 @@ Expected: FAIL with 404.
 
 - [ ] **Step 3: Implement the repository and routes**
 
-Parse query parameters with Zod. Search uses case-insensitive `contains` on `name`. Date filters are inclusive (`gte`/`lte`). `liveOnly=true` adds `opensAt <= now`. Map Prisma rows to `OfferDto`; `availableUnits = Math.max(0, stockUnits - reservedUnits - soldUnits)` and `isLive = opensAt <= now`. Return `400 INVALID_QUERY` for malformed UUIDs, dates, categories or booleans.
+Parse query parameters with `offersQuerySchema`. `OffersService` owns the clock (`now = clock.now()`) and delegates queries to `findOffers` / `findOfferById`; `toOfferDto` maps rows. Search uses case-insensitive `contains` on `name`. Date filters are inclusive (`gte`/`lte`). `liveOnly=true` adds `opensAt <= now`. `availableUnits = Math.max(0, stockUnits - reservedUnits - soldUnits)` and `isLive = opensAt <= now`. Return `400 INVALID_QUERY` for malformed UUIDs, dates, categories or booleans. Routes never import `PrismaClient`.
 
 - [ ] **Step 4: Run the test to verify it passes**
 
@@ -525,24 +534,127 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add apps/api/src/offers apps/api/src/app.ts apps/api/tests/offers.test.ts
+git add apps/api/src/modules/offers apps/api/src/modules/games apps/api/src/app.ts apps/api/tests/offers.test.ts
 git commit -m "feat: add offer list with search, filters and live state"
 ```
+
+---
+
+### Task 4b: Extract the feature-module architecture
+
+> This task retrofits the repository state after Task 4 into the approved layout in `docs/superpowers/specs/2026-12-11-api-feature-modules-design.md`. Tasks 1, 3 and 4 above show the final module paths; the code currently on disk still uses the pre-refactor paths listed in the Move lines below. This is behavior-preserving: no route, payload, status code or test changes. A from-scratch execution should create files directly in the module layout and skip the `git mv` lines, keeping the import rewrites and the composition-root steps.
+
+**Files:**
+- Move: `apps/api/src/{clock,config,db,errors}.ts` → `apps/api/src/core/{clock,config,db,errors}.ts`
+- Move: `apps/api/src/auth/hook.ts` → `apps/api/src/plugins/auth.ts`
+- Move: `apps/api/src/auth/{service,session}.ts` → `apps/api/src/modules/auth/{auth.service,session}.ts`
+- Move: `apps/api/src/routes/auth.ts` → `apps/api/src/modules/auth/auth.routes.ts`
+- Create: `apps/api/src/modules/auth/auth.repository.ts`
+- Move: `apps/api/src/offers/repository.ts` → `apps/api/src/modules/offers/offers.repository.ts`
+- Move: `apps/api/src/offers/routes.ts` → `apps/api/src/modules/offers/offers.routes.ts`
+- Create: `apps/api/src/modules/offers/{offers.service,offers.mapper,offers.schemas}.ts`
+- Create: `apps/api/src/modules/games/{games.routes,games.repository}.ts`
+- Create: `apps/api/src/plugins/error-handler.ts`
+- Modify: `apps/api/src/app.ts`, `apps/api/src/server.ts`, `apps/api/src/types/fastify.d.ts`, `apps/api/prisma/seed.ts`
+
+**Interfaces:**
+- Consumes: everything from Tasks 1–4.
+- Produces:
+  - `apps/api/src/core/clock.ts`, `core/config.ts`, `core/db.ts`, `core/errors.ts` with the same exports as the root files they replace.
+  - `apps/api/src/plugins/error-handler.ts`: `registerErrorHandler(app: FastifyInstance): void`.
+  - `apps/api/src/plugins/auth.ts`: `createRequirePlayer(authService: AuthService)`.
+  - `apps/api/src/modules/auth/auth.repository.ts`: `AuthRepository` from Task 3.
+  - `apps/api/src/modules/auth/auth.routes.ts`: `registerAuthRoutes(app: FastifyInstance, deps: { authService: AuthService; requirePlayer: ReturnType<typeof createRequirePlayer> }): Promise<void>`.
+  - `apps/api/src/modules/offers/offers.service.ts`: `OffersService` and `OfferFilters` from Task 4.
+  - `apps/api/src/modules/offers/offers.mapper.ts`: `toOfferDto`.
+  - `apps/api/src/modules/offers/offers.schemas.ts`: `offersQuerySchema`, `offerIdSchema`.
+  - `apps/api/src/modules/offers/offers.routes.ts`: `registerOfferRoutes(app, { offersService }): Promise<void>`.
+  - `apps/api/src/modules/games/games.repository.ts`: `listGames(db: PrismaClient): Promise<GameDto[]>`.
+  - `apps/api/src/modules/games/games.routes.ts`: `registerGameRoutes(app, { db }): Promise<void>`.
+  - `buildApp({ db, clock?, startSweeper? })` unchanged externally; `app.db` and `app.clock` decorations no longer exist.
+
+- [ ] **Step 1: Record the baseline**
+
+Run: `npm run typecheck -w @dropvault/api && npm run test -w @dropvault/api`
+Expected: PASS. Do not start moving files on a red baseline.
+
+- [ ] **Step 2: Move the cross-cutting modules into `core/`**
+
+```bash
+mkdir -p apps/api/src/core
+git mv apps/api/src/clock.ts apps/api/src/core/clock.ts
+git mv apps/api/src/config.ts apps/api/src/core/config.ts
+git mv apps/api/src/db.ts apps/api/src/core/db.ts
+git mv apps/api/src/errors.ts apps/api/src/core/errors.ts
+```
+
+Update every import that reached these files (`../clock` → `../core/clock`, and so on), including `apps/api/prisma/seed.ts` (`../src/config` → `../src/core/config`) and `apps/api/src/types/fastify.d.ts`. `core/db.ts` keeps setting `process.env.DATABASE_URL ??= config.databaseUrl` before constructing `PrismaClient`.
+
+- [ ] **Step 3: Move auth into its module and split the repository**
+
+```bash
+mkdir -p apps/api/src/modules/auth apps/api/src/plugins
+git mv apps/api/src/auth/service.ts apps/api/src/modules/auth/auth.service.ts
+git mv apps/api/src/auth/session.ts apps/api/src/modules/auth/session.ts
+git mv apps/api/src/auth/hook.ts apps/api/src/plugins/auth.ts
+git mv apps/api/src/routes/auth.ts apps/api/src/modules/auth/auth.routes.ts
+```
+
+Add `auth.repository.ts` with the exact methods listed in Task 3's Interfaces. Rewrite `AuthService` to call it: keep bcrypt and token/TTL policy in the service, move every `db.player.*` / `db.session.*` call into the repository. Rewrite the routes to export `registerAuthRoutes(app, { authService, requirePlayer })` and read dependencies from the argument instead of `app.db` / `app.clock`.
+
+- [ ] **Step 4: Split offers and extract games**
+
+```bash
+mkdir -p apps/api/src/modules/offers apps/api/src/modules/games
+git mv apps/api/src/offers/repository.ts apps/api/src/modules/offers/offers.repository.ts
+git mv apps/api/src/offers/routes.ts apps/api/src/modules/offers/offers.routes.ts
+```
+
+In `offers.repository.ts`, keep `findOffers(db, filters)` and `findOfferById(db, id)` returning `OfferWithGame` rows; remove the `now` parameter and the DTO mapping. Move `toOfferDto` into `offers.mapper.ts`. Move the `OfferFilters` interface and the `OffersService` class (which calls the clock and composes repository + mapper) into `offers.service.ts`. Move `offersQuerySchema`, `offerIdSchema`, `parseIsoDate` and `invalidQuery` into `offers.schemas.ts`. Move `listGames` to `modules/games/games.repository.ts` and register `GET /api/games` from `games.routes.ts`. Routes export the `register*Routes(app, deps)` signatures above.
+
+- [ ] **Step 5: Rewire `app.ts` as the composition root**
+
+`buildApp` constructs `clock`, `AuthService`, `requirePlayer` and `OffersService`, registers the cookie plugin, the error handler, and each module. Remove `app.decorate('db', ...)` and `app.decorate('clock', ...)`; only `request.player` remains in `types/fastify.d.ts`. Keep `GET /health` and the `AppDeps` contract unchanged.
+
+- [ ] **Step 6: Update `server.ts` imports**
+
+`server.ts` imports `buildApp` from `./app`, `systemClock` from `./core/clock`, `config` from `./core/config`, and `db` from `./core/db`. No behavioral change.
+
+- [ ] **Step 7: Verify and scan for stale imports**
+
+Run: `npm run typecheck -w @dropvault/api && npm run test -w @dropvault/api`
+Expected: PASS with no test-file edits.
+
+Run: `rg -n "from '\\.\\./(clock|config|db|errors)'|src/(auth|offers|routes)/|app\\.(db|clock)" apps/api/src apps/api/tests`
+Expected: no matches (or only comments explaining the move).
+
+Run: `npm run verify`
+Expected: PASS across all workspaces.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add apps/api/src apps/api/prisma/seed.ts CLAUDE.md AGENTS.md
+git commit -m "refactor: organize API into feature modules"
+```
+
+Also update the architecture map in `CLAUDE.md` and `AGENTS.md` (identical except titles) to the target tree and include them in this commit.
 
 ---
 
 ### Task 5: Reservation core and the no-oversell proof test
 
 **Files:**
-- Create: `apps/api/src/reservations/{service,routes}.ts`
+- Create: `apps/api/src/modules/reservations/{reservations.service,reservations.repository,reservations.routes,reservations.schemas}.ts`
 - Create: `apps/api/tests/fake-clock.ts`, `apps/api/tests/oversell.test.ts`
-- Modify: `apps/api/src/app.ts`, `apps/api/src/config.ts`
+- Modify: `apps/api/src/app.ts`, `apps/api/src/core/config.ts`
 
 **Interfaces:**
 - Consumes: `Offer`, `Reservation`; `Clock`; `ttlMinutes` from config.
 - Produces:
+  - `class ReservationRepository { constructor(db: PrismaClient); reserve(input: { playerId: string; offerId: string; quantity: number; ttlMinutes: number; now: Date }): Promise<ReservationWithOffer>; findForPlayer(id: string, playerId: string): Promise<ReservationWithOffer | null>; expireOfferInTx(tx: Prisma.TransactionClient, offerId: string, now: Date): Promise<number> }` where `type ReservationWithOffer = Prisma.ReservationGetPayload<{ include: { offer: { include: { game: true } } } }>`.
   - `class ReservationService { constructor(deps: { db: PrismaClient; clock: Clock; ttlMinutes: number }); reserve(playerId: string, offerId: string, quantity: number): Promise<ReservationDto>; expireOfferInTx(tx: Prisma.TransactionClient, offerId: string, now: Date): Promise<number> }`
-  - `POST /api/reservations` (auth) body `{ offerId, quantity }` → `201 { reservation: ReservationDto }`.
+  - `registerReservationRoutes(app, { reservationService, requirePlayer })`; `POST /api/reservations` (auth) body `{ offerId, quantity }` → `201 { reservation: ReservationDto }`.
   - `GET /api/reservations/:id` (auth, owner only) → `{ reservation: ReservationDto }` or `404 RESERVATION_NOT_FOUND`.
   - Error codes: `400 INVALID_QUANTITY`, `404 OFFER_NOT_FOUND`, `409 OFFER_NOT_OPEN`, `409 NOT_ENOUGH_STOCK`.
   - `FakeClock` with `set(date: Date)` and `advance(ms: number)`.
@@ -595,7 +707,7 @@ Expected: FAIL with 404 for the reservation route.
 
 - [ ] **Step 3: Implement the atomic reserve transaction**
 
-Use `db.$transaction(async (tx) => { ... })` with default `ReadCommitted`:
+`ReservationRepository.reserve` runs `db.$transaction(async (tx) => { ... })` with default `ReadCommitted`. `ReservationService` validates and delegates to it.
 
 1. `await expireOfferInTx(tx, offerId, now)` to release due reservations for this offer. It selects `id, quantity` from `"Reservation"` where `offerId`, `status = 'ACTIVE'`, `expiresAt <= now` with `FOR UPDATE SKIP LOCKED`, then marks each `EXPIRED` and decrements `"Offer"."reservedUnits"` by its quantity.
 2. Load the offer; missing → `404 OFFER_NOT_FOUND`; `opensAt > now` → `409 OFFER_NOT_OPEN`.
@@ -613,7 +725,7 @@ RETURNING "reservedUnits"
 If zero rows are returned, throw `409 NOT_ENOUGH_STOCK`. The database `CHECK` constraint is the second line of defense.
 4. Insert the `Reservation` with `expiresAt = now + ttlMinutes * 60_000` and return the mapped DTO including its offer.
 
-Validation happens before the transaction. `GET /api/reservations/:id` filters by `id` and `playerId` in the same query and returns `404` for non-owners.
+Validation happens before the transaction. `findForPlayer` filters by `id` and `playerId` in the same query and returns `404` for non-owners.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -624,7 +736,7 @@ Expected: PASS. Run this test five times; the result must be identical every tim
 - [ ] **Step 5: Commit**
 
 ```bash
-git add apps/api/src/reservations apps/api/src/app.ts apps/api/src/config.ts apps/api/tests/fake-clock.ts apps/api/tests/oversell.test.ts
+git add apps/api/src/modules/reservations apps/api/src/app.ts apps/api/src/core/config.ts apps/api/tests/fake-clock.ts apps/api/tests/oversell.test.ts
 git commit -m "feat: add race-safe pooled reservations and no-oversell proof"
 ```
 
@@ -633,16 +745,16 @@ git commit -m "feat: add race-safe pooled reservations and no-oversell proof"
 ### Task 6: Reservation expiry with a controlled clock
 
 **Files:**
-- Create: `apps/api/src/reservations/expiry.ts`
+- Create: `apps/api/src/modules/reservations/reservations.expiry.ts`
 - Create: `apps/api/tests/expiry.test.ts`
-- Modify: `apps/api/src/reservations/service.ts`, `apps/api/src/offers/routes.ts`, `apps/api/src/routes`/`app.ts`, `apps/api/src/server.ts`
+- Modify: `apps/api/src/modules/reservations/{reservations.service,reservations.repository}.ts`, `apps/api/src/modules/offers/offers.service.ts`, `apps/api/src/app.ts`, `apps/api/src/server.ts`
 
 **Interfaces:**
-- Consumes: `ReservationService`, `Clock`, Fastify logger.
+- Consumes: `ReservationService`, `OffersService`, `Clock`, Fastify logger.
 - Produces:
-  - `ReservationService.expireDue(limit = 100): Promise<number>`
-  - `startExpirySweeper(opts: { service: ReservationService; intervalMs: number; logger: FastifyBaseLogger }): NodeJS.Timeout`
-  - `GET /api/offers` and `GET /api/offers/:id` call `expireDue()` before reading, so expiry is visible without waiting for the sweeper.
+  - `ReservationService.expireDue(limit = 100): Promise<number>` delegating to `ReservationRepository.expireDue(limit = 100): Promise<number>`.
+  - `startExpirySweeper(opts: { service: ReservationService; intervalMs: number; logger: FastifyBaseLogger }): NodeJS.Timeout` in `reservations.expiry.ts`.
+  - `OffersService` constructor deps gain `expireDue: () => Promise<number>`; `list` and `getById` call it before reading, so expiry is visible without waiting for the sweeper.
   - `server.ts` starts the sweeper unless `startSweeper === false` or `NODE_ENV === 'test'`.
 
 - [ ] **Step 1: Write the failing expiry tests**
@@ -684,7 +796,7 @@ Expected: FAIL because `expireDue` does not exist and the offer still shows 3 av
 
 - [ ] **Step 3: Implement lazy expiry and the sweeper**
 
-`expireDue` runs in a transaction: select due `ACTIVE` reservation ids/quantities with `FOR UPDATE SKIP LOCKED` ordered by `expiresAt`, limit `limit`; for each mark `EXPIRED` and decrement the offer’s `reservedUnits` by its quantity. Run it on every offer read and before payment start (Task 7). `startExpirySweeper` calls `expireDue` on an interval, catches and logs errors, and returns the interval handle. `server.ts` clears the interval on shutdown.
+`ReservationService.expireDue` delegates to `ReservationRepository.expireDue`, which runs in a transaction: select due `ACTIVE` reservation ids/quantities with `FOR UPDATE SKIP LOCKED` ordered by `expiresAt`, limit `limit`; for each mark `EXPIRED` and decrement the offer’s `reservedUnits` by its quantity. `app.ts` passes `() => reservationService.expireDue()` into `OffersService`, so every offer read expires due holds first, and payment start (Task 7) calls it too. `startExpirySweeper` calls `expireDue` on an interval, catches and logs errors, and returns the interval handle. `server.ts` clears the interval on shutdown.
 
 Do not decrement below zero: if a reservation was concurrently confirmed, its status is no longer `ACTIVE` and it is not selected. The `CHECK` constraint remains the final guard.
 
@@ -697,7 +809,7 @@ Expected: PASS, with no real waiting.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add apps/api/src/reservations apps/api/src/offers/routes.ts apps/api/src/app.ts apps/api/src/server.ts apps/api/tests/expiry.test.ts
+git add apps/api/src/modules/reservations apps/api/src/modules/offers/offers.service.ts apps/api/src/app.ts apps/api/src/server.ts apps/api/tests/expiry.test.ts
 git commit -m "feat: expire reservations with lazy reads and a sweeper"
 ```
 
@@ -706,18 +818,19 @@ git commit -m "feat: expire reservations with lazy reads and a sweeper"
 ### Task 7: Payment start and the mock payment provider
 
 **Files:**
-- Create: `apps/api/src/payments/{service,routes,public}.ts`
+- Create: `apps/api/src/modules/payments/{payments.service,payments.repository,payments.routes,payments.public,payments.schemas}.ts`
 - Create: `apps/mock-pay/src/{app,server}.ts`, `apps/mock-pay/test/app.test.ts`
 - Create: `apps/api/tests/payments.test.ts`
-- Modify: `apps/api/src/app.ts`, `apps/api/src/config.ts`
+- Modify: `apps/api/src/app.ts`, `apps/api/src/core/config.ts`
 
 **Interfaces:**
 - Consumes: `Payment`, `Reservation`, `Offer`; `ReservationService`; `Clock`; `MOCK_PROVIDER_URL`.
 - Produces:
+  - `class PaymentRepository { constructor(db: PrismaClient); findReservationForPlayer(reservationId: string, playerId: string): Promise<(Reservation & { offer: Offer }) | null>; findPaymentByReservationId(reservationId: string): Promise<Payment | null>; createPayment(input: { reservationId: string; playerId: string; amountCents: number; currency: string; providerToken: string }): Promise<Payment>; findPublicById(paymentId: string): Promise<(Payment & { reservation: Reservation & { offer: Offer } }) | null>; findStatusForPlayer(paymentId: string, playerId: string): Promise<(Payment & { order: Order | null }) | null> }`
   - `class PaymentService { constructor(deps: { db: PrismaClient; clock: Clock; reservationService: ReservationService; providerBaseUrl: string }); start(playerId: string, reservationId: string): Promise<PaymentDto>; getPublic(paymentId: string, token: string): Promise<PublicPaymentDto>; status(playerId: string, paymentId: string): Promise<PaymentStatusDto> }`
-  - `POST /api/reservations/:id/payment` (auth, owner) → `201 { payment: PaymentDto }`; `payUrl = ${providerBaseUrl}/pay/${payment.id}?token=${providerToken}`; non-owner → `404 RESERVATION_NOT_FOUND`.
-  - `GET /api/public/payments/:id?token=...` → `{ payment: PublicPaymentDto }`; wrong token → `404 PAYMENT_NOT_FOUND`.
-  - `GET /api/payments/:id/status` (auth, owner) → `{ payment: PaymentStatusDto }`.
+  - `registerPaymentRoutes(app, { paymentService, requirePlayer })`: `POST /api/reservations/:id/payment` (auth, owner) → `201 { payment: PaymentDto }`; `payUrl = ${providerBaseUrl}/pay/${payment.id}?token=${providerToken}`; non-owner → `404 RESERVATION_NOT_FOUND`; and `GET /api/payments/:id/status` (auth, owner) → `{ payment: PaymentStatusDto }`.
+  - `registerPublicPaymentRoutes(app, { paymentService })`: `GET /api/public/payments/:id?token=...` → `{ payment: PublicPaymentDto }`; wrong token → `404 PAYMENT_NOT_FOUND`.
+  - `webhookSchema` in `payments.schemas.ts` (re-exported or colocated with the shared schema).
   - `buildProviderApp(deps: { apiUrl: string; webUrl: string; fetchImpl?: typeof fetch }): Express` with `GET /pay/:paymentId`, `POST /pay/:paymentId`, `POST /pay/:paymentId/retry`, and `GET /health`.
   - `tests/helpers.ts` adds `startPayment(app, token, reservationId): Promise<PaymentDto>` and `tokenFromPayUrl(payUrl: string): string`.
 
@@ -757,7 +870,7 @@ Expected: FAIL with 404 / missing module.
 
 - [ ] **Step 3: Implement payment start and the public endpoint**
 
-`start` checks ownership (query `reservation` by id and `playerId`; otherwise `404 RESERVATION_NOT_FOUND`), calls `expireDue()`, then rejects missing/expired reservations with `409 RESERVATION_EXPIRED`. Reuse an existing `PENDING` payment (one payment per reservation); if a non-pending payment exists, return `409 PAYMENT_NOT_PENDING`. Create `providerToken` with 24 random bytes base64url and amount `priceCents * quantity`.
+`PaymentService.start` checks ownership through `PaymentRepository.findReservationForPlayer` (otherwise `404 RESERVATION_NOT_FOUND`), calls `reservationService.expireDue()`, then rejects missing/expired reservations with `409 RESERVATION_EXPIRED`. Reuse an existing `PENDING` payment (one payment per reservation); if a non-pending payment exists, return `409 PAYMENT_NOT_PENDING`. Create `providerToken` with 24 random bytes base64url and amount `priceCents * quantity`. All Prisma reads and writes go through `PaymentRepository`.
 
 `getPublic` compares the token in constant time after a length check (`crypto.timingSafeEqual`), includes the offer name and reservation expiry, and returns `404` on any mismatch. `status` filters by `id` and `playerId`, includes the order, and returns `orderId` when confirmed.
 
@@ -776,7 +889,7 @@ Expected: PASS.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add apps/api/src/payments apps/api/src/app.ts apps/api/src/config.ts apps/api/tests/payments.test.ts apps/mock-pay
+git add apps/api/src/modules/payments apps/api/src/app.ts apps/api/src/core/config.ts apps/api/tests/payments.test.ts apps/mock-pay
 git commit -m "feat: start payments and add the mock provider pay page"
 ```
 
@@ -785,16 +898,17 @@ git commit -m "feat: start payments and add the mock provider pay page"
 ### Task 8: Idempotent webhook confirmation, duplicate and late success
 
 **Files:**
-- Create: `apps/api/src/payments/webhook.ts`, `apps/api/src/routes/webhooks.ts`
+- Create: `apps/api/src/modules/payments/payments.webhook.ts`
 - Create: `apps/api/tests/webhook.test.ts`
-- Modify: `apps/api/src/payments/service.ts`, `apps/api/src/app.ts`
+- Modify: `apps/api/src/modules/payments/{payments.service,payments.repository,payments.routes}.ts`, `apps/api/src/app.ts`
 
 **Interfaces:**
 - Consumes: `PaymentEvent`, `Payment`, `Reservation`, `Order`; `ReservationService`; `Clock`.
 - Produces:
-  - `type WebhookOutcome = 'CONFIRMED' | 'FAILED' | 'DUPLICATE' | 'LATE_SUCCEEDED' | 'ALREADY_CONFIRMED'`
-  - `PaymentService.handleWebhook(input: { eventId: string; paymentId: string; type: 'payment.succeeded' | 'payment.failed'; occurredAt: string }): Promise<WebhookOutcome>`
-  - `POST /webhooks/payments` → `200 { received: true, outcome }`; invalid body `400 INVALID_WEBHOOK`; unknown payment `404 PAYMENT_NOT_FOUND`.
+  - `type WebhookOutcome = 'CONFIRMED' | 'FAILED' | 'DUPLICATE' | 'LATE_SUCCEEDED' | 'ALREADY_CONFIRMED'` in `payments.service.ts`.
+  - `PaymentRepository.handleWebhook(input: { eventId: string; paymentId: string; type: 'payment.succeeded' | 'payment.failed'; occurredAt: string; now: Date }): Promise<WebhookOutcome>` owns the single `db.$transaction`; import `WebhookOutcome` with `import type` from `payments.service.ts` to keep the dependency type-only.
+  - `PaymentService.handleWebhook(input: { eventId: string; paymentId: string; type: 'payment.succeeded' | 'payment.failed'; occurredAt: string }): Promise<WebhookOutcome>` delegates with `clock.now()`.
+  - `registerWebhookRoutes(app, { paymentService })` in `payments.webhook.ts`: `POST /webhooks/payments` → `200 { received: true, outcome }`; invalid body `400 INVALID_WEBHOOK`; unknown payment `404 PAYMENT_NOT_FOUND`.
   - Duplicate provider event ids return `200 DUPLICATE`; a different event id for an already-confirmed payment returns `200 ALREADY_CONFIRMED`.
 
 - [ ] **Step 1: Write the failing webhook tests**
@@ -853,7 +967,7 @@ Expected: FAIL with 404 for `/webhooks/payments`.
 
 - [ ] **Step 3: Implement the webhook transaction**
 
-Inside one `db.$transaction`:
+Inside one `db.$transaction` in `PaymentRepository.handleWebhook`:
 
 1. Insert `PaymentEvent` with `providerEventId = eventId`; a unique violation (`P2002`) means duplicate → return `DUPLICATE`.
 2. Load the payment with its reservation. Missing → `404 PAYMENT_NOT_FOUND`.
@@ -863,7 +977,7 @@ Inside one `db.$transaction`:
 6. If `type === 'payment.failed'`, mark the reservation `EXPIRED`, decrement `reservedUnits`, set payment `FAILED`, return `FAILED`.
 7. Otherwise confirm: update the offer with `soldUnits = soldUnits + quantity` and `reservedUnits = reservedUnits - quantity` (guard `reservedUnits >= quantity`), create the `Order` with the unique `reservationId`, set the reservation `CONFIRMED` and `confirmedAt`, set the payment `SUCCEEDED`, return `CONFIRMED`.
 
-Store the raw payload including `occurredAt` in `PaymentEvent.payload`. Map unknown Prisma errors to `500` and log them. The route validates with `webhookSchema`.
+Store the raw payload including `occurredAt` in `PaymentEvent.payload`. Map unknown Prisma errors to `500` and log them. `registerWebhookRoutes` validates with `webhookSchema` and never applies `requirePlayer`.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -874,7 +988,7 @@ Expected: PASS. Run the file five times; results must be identical.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add apps/api/src/payments apps/api/src/routes/webhooks.ts apps/api/src/app.ts apps/api/tests/webhook.test.ts
+git add apps/api/src/modules/payments apps/api/src/app.ts apps/api/tests/webhook.test.ts
 git commit -m "feat: confirm orders from an idempotent payment webhook"
 ```
 
@@ -883,15 +997,17 @@ git commit -m "feat: confirm orders from an idempotent payment webhook"
 ### Task 9: Purchases API and cross-player authorization
 
 **Files:**
-- Create: `apps/api/src/purchases/routes.ts`
+- Create: `apps/api/src/modules/purchases/{purchases.routes,purchases.service,purchases.repository,purchases.mapper}.ts`
 - Create: `apps/api/tests/purchases.test.ts`
-- Modify: `apps/api/src/app.ts`, `apps/api/src/payments/routes.ts`, `apps/api/src/reservations/routes.ts` if ownership checks need tightening
+- Modify: `apps/api/src/app.ts`, `apps/api/src/modules/payments/payments.routes.ts`, `apps/api/src/modules/reservations/reservations.routes.ts` if ownership checks need tightening
 
 **Interfaces:**
 - Consumes: `Order`, `Offer`, `Game`; `requirePlayer`.
 - Produces:
-  - `listPurchases(db: PrismaClient, playerId: string): Promise<OrderDto[]>`
-  - `GET /api/purchases` (auth) → `{ orders: OrderDto[] }` newest first.
+  - `class PurchasesService { constructor(deps: { db: PrismaClient }); list(playerId: string): Promise<OrderDto[]> }`
+  - `findPurchasesByPlayer(db: PrismaClient, playerId: string): Promise<OrderWithOfferGame[]>` in `purchases.repository.ts`, where `type OrderWithOfferGame = Prisma.OrderGetPayload<{ include: { offer: { include: { game: true } } } }>`.
+  - `toOrderDto(order: OrderWithOfferGame): OrderDto` in `purchases.mapper.ts`.
+  - `registerPurchaseRoutes(app, { purchasesService, requirePlayer })`: `GET /api/purchases` (auth) → `{ orders: OrderDto[] }` newest first.
   - Ownership rule: every reservation/payment route filters by `playerId`; non-owner returns `404`.
 
 - [ ] **Step 1: Write the failing purchases tests**
@@ -926,7 +1042,7 @@ Expected: FAIL with 404 for `/api/purchases`.
 
 - [ ] **Step 3: Implement purchases and tighten ownership**
 
-Query orders by `playerId`, include `offer` and `game`, order by `createdAt desc`, and map to `OrderDto`. Ensure `GET /api/reservations/:id`, `POST /api/reservations/:id/payment`, and `GET /api/payments/:id/status` all include `playerId` in the lookup and return `404` for a mismatch.
+`findPurchasesByPlayer` queries orders by `playerId`, includes `offer` and `game`, and orders by `createdAt desc`; `PurchasesService` maps them with `toOrderDto`. Ensure `GET /api/reservations/:id`, `POST /api/reservations/:id/payment`, and `GET /api/payments/:id/status` all include `playerId` in the lookup and return `404` for a mismatch.
 
 - [ ] **Step 4: Run the test to verify it passes**
 
@@ -937,7 +1053,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add apps/api/src/purchases apps/api/src/payments/routes.ts apps/api/src/reservations/routes.ts apps/api/src/app.ts apps/api/tests/purchases.test.ts
+git add apps/api/src/modules/purchases apps/api/src/modules/payments/payments.routes.ts apps/api/src/modules/reservations/reservations.routes.ts apps/api/src/app.ts apps/api/tests/purchases.test.ts
 git commit -m "feat: list purchases and enforce per-player server authorization"
 ```
 
