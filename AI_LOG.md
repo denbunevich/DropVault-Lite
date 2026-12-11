@@ -233,3 +233,14 @@ start Task 6
 
 - Action: implemented Task 6 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `0827f3e`) on branch `feat/dropvault-lite`: lazy expiry before every offer read, `ReservationService/Repository.expireDue`, `apps/api/src/modules/reservations/reservations.expiry.ts` (interval sweeper with error logging), sweeper lifecycle in `buildApp`, and `apps/api/tests/expiry.test.ts` (expiry behaviour plus a deterministic sweeper test). Wrote the failing tests first, then implemented; expiry file passed 5/5 three sequential runs, full API suite 33/33, `npm run verify` exit 0. Committed after explicit human approval.
 
+## 2026-12-11 — Task 7: payment start and the mock payment provider
+
+- Tool: OpenCode session using the executing-plans, test-driven-development and systematic-debugging skills (inline execution, not Claude Code).
+- User prompt, verbatim:
+
+```
+@executing-plans start Task 7
+```
+
+- Action: implemented Task 7 of `docs/superpowers/plans/2026-12-10-dropvault-lite.md` (BASE `c256d7f`) on branch `feat/dropvault-lite`: `apps/api/src/modules/payments/{payments.service,payments.repository,payments.routes,payments.public,payments.schemas}.ts` with owner-checked payment start, the public pay endpoint and payment status, wired in `apps/api/src/app.ts`; rebuilt `apps/mock-pay` as `buildProviderApp` (`GET /pay/:id`, `POST /pay/:id`, `POST /pay/:id/retry`, `GET /health`) with HTML escaping and one provider event id per payment. Tests: `apps/api/tests/payments.test.ts` (6) and `apps/mock-pay/test/app.test.ts` (6), written first and watched fail (API 404s, missing provider module). During GREEN the status test caught a real schema mistake: `Order` hangs off `Reservation`, not `Payment`, so the query was corrected to `reservation.order`. `npm run verify` green (API 39/39, mock-pay 6/6, web 1/1, build passes). Committed after explicit human approval.
+

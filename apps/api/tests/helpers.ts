@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
-import type { ReservationDto } from '@dropvault/shared';
+import type { PaymentDto, ReservationDto } from '@dropvault/shared';
 import { buildApp } from '../src/app';
 import { type Clock, systemClock } from '../src/core/clock';
 import { config } from '../src/core/config';
@@ -44,4 +44,31 @@ export async function reserveAs(
   }
 
   return res.json().reservation;
+}
+
+export async function startPayment(
+  app: FastifyInstance,
+  token: string,
+  reservationId: string,
+): Promise<PaymentDto> {
+  const res = await app.inject({
+    method: 'POST',
+    url: `/api/reservations/${reservationId}/payment`,
+    cookies: { dv_session: token },
+  });
+
+  if (res.statusCode !== 201) {
+    throw new Error(`startPayment failed: ${res.statusCode} ${res.body}`);
+  }
+
+  return res.json().payment;
+}
+
+export function tokenFromPayUrl(payUrl: string): string {
+  const token = new URL(payUrl).searchParams.get('token');
+  if (!token) {
+    throw new Error(`payUrl has no token: ${payUrl}`);
+  }
+
+  return token;
 }
